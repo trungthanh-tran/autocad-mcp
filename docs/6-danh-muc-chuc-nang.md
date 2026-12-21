@@ -15,7 +15,7 @@ Phần dưới được sinh tự động từ registry đang chạy bằng `pyt
 
 ## Mục lục theo ngành
 
-Có **275 chức năng chính**, gồm **247 chức năng nền tảng** và chức năng mở rộng. Tên chuẩn mới dùng tiếng Anh; các tên cũ vẫn được MCP hỗ trợ tương thích nhưng không liệt kê trong tài liệu enduser. Các chức năng được xếp theo ngành; chức năng dùng chung nằm ở nhóm đầu. Bấm vào tên để đi đến phần hướng dẫn tương ứng.
+Có **277 chức năng chính**, gồm **247 chức năng nền tảng** và chức năng mở rộng. Tên chuẩn mới dùng tiếng Anh; các tên cũ vẫn được MCP hỗ trợ tương thích nhưng không liệt kê trong tài liệu enduser. Các chức năng được xếp theo ngành; chức năng dùng chung nằm ở nhóm đầu. Bấm vào tên để đi đến phần hướng dẫn tương ứng.
 
 ### Dùng chung
 _Các chức năng có thể dùng cho hầu hết bản vẽ và ngành kỹ thuật._
@@ -312,6 +312,8 @@ _Các chức năng riêng của project cadtroly như tiêu chuẩn, QA và kh�
 - [`approval_execute`](#approval_execute) — mở rộng cadtroly: dùng để thực hiện thao tác đã được đồng ý trong bản vẽ CAD.
 - [`check_rulesets`](#check_rulesets) — mở rộng cadtroly: dùng để kiểm tra các bộ quy tắc trong bản vẽ CAD.
 - [`check_run`](#check_run) — mở rộng cadtroly: dùng để chạy kiểm tra bản vẽ trong bản vẽ CAD.
+- [`design_house_cost`](#design_house_cost) — mở rộng cadtroly: dùng để ước tính chi phí xây dựng nhà cho thuê trong bản vẽ CAD.
+- [`design_house_plan`](#design_house_plan) — mở rộng cadtroly: dùng để sơ phác mặt bằng nhà cho thuê ra DXF trong bản vẽ CAD.
 - [`drawing_apply_discipline_standard`](#drawing_apply_discipline_standard) — mở rộng cadtroly: dùng để áp dụng tiêu chuẩn bộ môn cho bản vẽ trong bản vẽ CAD.
 - [`drawing_entities`](#drawing_entities) — mở rộng cadtroly: dùng để đọc các đối tượng trong bản vẽ trong bản vẽ CAD.
 - [`drawing_read`](#drawing_read) — mở rộng cadtroly: dùng để đọc bản vẽ trong bản vẽ CAD.
@@ -2634,6 +2636,24 @@ Các chức năng riêng của project cadtroly như tiêu chuẩn, QA và khố
 - **Ví dụ gõ vào LLM:**
 
   > Thực hiện chạy kiểm tra bản vẽ trên bản vẽ, báo cáo kết quả và không ghi đè file gốc.
+
+#### design_house_cost
+
+- **Nhóm:** mở rộng cadtroly
+- **Làm gì:** Thực hiện thao tác ước tính chi phí xây dựng nhà cho thuê trong bản vẽ CAD.
+- **Dùng khi nào:** Khi cần chức năng mở rộng của cadtroly.
+- **Ví dụ gõ vào LLM:**
+
+  > Ước tính chi phí xây dựng khu nhà trên theo suất đầu tư mức trung bình, rồi để tôi nhập đơn giá thực.
+
+#### design_house_plan
+
+- **Nhóm:** mở rộng cadtroly
+- **Làm gì:** Thực hiện thao tác sơ phác mặt bằng nhà cho thuê ra DXF trong bản vẽ CAD.
+- **Dùng khi nào:** Khi cần chức năng mở rộng của cadtroly.
+- **Ví dụ gõ vào LLM:**
+
+  > Sơ phác mặt bằng nhà cho thuê trên đất 5×20 m, 5 tầng, hố thang máy 2.56 m², 2 thang thoát nạn; xuất DXF và cho tôi diện tích, số phòng.
 
 #### drawing_apply_discipline_standard
 

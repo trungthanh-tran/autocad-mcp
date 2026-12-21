@@ -265,6 +265,8 @@ mcp = FastMCP(
 cadtroly — AI Trợ lý AutoCAD (fork của AutoCAD MCP Pro, U-C4N, MIT).
 Tool riêng của cadtroly:
   Luồng A bóc khối lượng: drawing_read → takeoff_propose → takeoff_decide (nhóm B/C) → takeoff_compute → takeoff_export
+  Nhà cho thuê (sơ phác): design_house_plan (mặt bằng ra DXF) → design_house_cost (chi phí sơ bộ). Kết quả là SƠ PHÁC,
+    không phải hồ sơ thiết kế; đơn giá là THAM KHẢO (tin cậy B) tới khi người dùng nhập đơn giá thực (A).
   Luồng D kiểm tra chuẩn: check_rulesets → check_run
   Knowledge base: knowledge_status, knowledge_industries, knowledge_standards, knowledge_standard_add/delete, knowledge_rules_export/import, knowledge_skills, knowledge_skill_toggle, knowledge_skill_add, resource cadtroly://skill/{name}
 Sửa vẽ live dùng các tool AutoCAD bên dưới: preview trước, mỗi cụm trong transaction_begin/commit, không tự lưu file.

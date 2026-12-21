@@ -15,6 +15,7 @@ class SessionState:
     def __init__(self):
         self.drawings: dict[str, Drawing] = {}
         self.groups: dict[str, list] = {}
+        self.designs: dict[str, object] = {}   # bố trí nhà cho thuê đã tính, theo đường dẫn DXF
 
     def key(self, path: str) -> str:
         return str(Path(path).resolve())
