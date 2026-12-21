@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from .dxf import draw_dxf, render_floor_pngs, render_overview_png
 from .excel import export_cost
+from .report import build_report_html, export_report
 from .sheets import draw_standard_dxf, render_sheet_pngs
 from .house import (
     CostRow,
@@ -20,5 +21,5 @@ __all__ = [
     "HouseSpec", "Layout", "Floor", "Rect", "CostRow",
     "compute_layout", "layout_questions", "estimate_cost", "cost_questions",
     "draw_dxf", "render_floor_pngs", "render_overview_png", "export_cost",
-    "draw_standard_dxf", "render_sheet_pngs",
+    "draw_standard_dxf", "render_sheet_pngs", "export_report", "build_report_html",
 ]

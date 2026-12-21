@@ -171,6 +171,7 @@ def vietnamese_name(name: str) -> str:
         "takeoff_rebar": "thống kê cốt thép từ ghi chú",
         "design_house_plan": "sơ phác mặt bằng nhà cho thuê ra DXF",
         "design_house_cost": "ước tính chi phí xây dựng nhà cho thuê",
+        "design_house_report": "lập tài liệu phương án nhà cho thuê (HTML)",
         "approval_execute": "thực hiện thao tác đã được đồng ý",
         "pdf_to_dwg": "chuyển PDF sang DWG",
         "pdf_vectorize": "chuyển PDF thành hình học véc-tơ",
@@ -207,6 +208,9 @@ def request_example(name: str, group: str) -> str:
                 "xuất DXF và cho tôi diện tích, số phòng.")
     if name == "design_house_cost":
         return "Ước tính chi phí xây dựng khu nhà trên theo suất đầu tư mức trung bình, rồi để tôi nhập đơn giá thực."
+    if name == "design_house_report":
+        return ("Lập tài liệu phương án đầy đủ cho nhà cho thuê đất 6×16 m, 5 tầng: mặt bằng, mặt cắt, mặt đứng, "
+                "diện tích, số phòng và khái toán chi phí, xuất file HTML để tôi trình thẩm định.")
     if name == "approval_execute":
         return "Tôi đồng ý xoá các đối tượng vừa liệt kê, thực hiện đi."
     action = vietnamese_name(name)

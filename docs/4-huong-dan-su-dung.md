@@ -77,6 +77,7 @@ Tạo checkpoint, sửa, chụp lại, báo handle đã đổi và lưu thành b
 | Kết cấu, PCCC | Kiểm tra sơ bộ lối thoát nạn, cửa thoát, hành lang, cầu thang, ký hiệu PCCC. Thiếu tiêu chuẩn hoặc số người thì hỏi, không tự điền. |
 | Sơ phác nhà cho thuê | Sơ phác mặt bằng nhà trọ/căn hộ mini trên đất `5×20 m`, 5 tầng, hố thang máy `2.56 m²`, 2 thang thoát nạn, phòng kỹ thuật PCCC `6 m²`. Xuất DXF, cho tôi diện tích sàn và số phòng. Khoảng lùi và PCCC chưa chắc thì hỏi tôi. |
 | Chi phí xây dựng sơ bộ | Ước tính chi phí khu nhà trên theo suất đầu tư mức trung bình (bảng tham khảo), rồi tôi sẽ nhập đơn giá thực `đồng/m²`, báo giá thang máy và PCCC để tính lại. |
+| Tài liệu phương án | Lập tài liệu phương án đầy đủ (HTML) cho khu nhà cho thuê trên: mặt bằng, mặt cắt, mặt đứng, diện tích, số phòng và khái toán chi phí, để tôi in trình thẩm định. |
 
 Chuẩn layer: `KT-`, `KC-`, `HT-`, `CAU-` là quy ước Việt Nam (`vn`); `A-`, `C-`, `S-` là NCS quốc tế (`ncs`). Không đủ bằng
 chứng thì MCP hỏi lại, không chọn bừa.
@@ -123,6 +124,10 @@ Hai tool `design_house_plan` và `design_house_cost` dựng nhanh một phương
   khung tên + tỉ lệ** (`ty_le=100` cho 1:100, bỏ trống thì tự chọn vừa khổ): **mặt bằng từng tầng**, **mặt cắt A–A**
   (chiều cao tầng × số tầng, thang, cao độ) và **mặt đứng** (cửa/cửa sổ, cao độ, parapet). Khung tên ghi rõ "SƠ PHÁC
   — CHƯA THẨM ĐỊNH" để kỹ sư/KTS có chứng chỉ rà soát rồi triển khai hồ sơ chính thức.
+- **Tài liệu phương án đầy đủ** (`design_house_report` → file HTML): một trang tự chứa (mở bằng trình duyệt, in PDF)
+  gồm thông tin dự án, phương án bố trí, bảng diện tích, số phòng từng tầng, **hình mặt bằng + bộ bản vẽ chuẩn nhúng
+  sẵn**, khái toán chi phí (tin cậy A/B), mục còn cần xác nhận (`can_hoi`), căn cứ pháp lý và lưu ý. Kèm xuất DXF bản
+  vẽ chuẩn bên cạnh.
 - **Số liệu trả về:** diện tích xây dựng mỗi sàn, tổng diện tích sàn, số phòng từng tầng và tổng số phòng.
 - **Chi phí sơ bộ:** tính theo suất đầu tư (đồng/m² sàn quy đổi) + thang máy + PCCC. Mỗi dòng có độ tin cậy: **B** =
   dùng bảng **tham khảo** của tool, **A** = đơn giá bạn tự nhập. Thiếu đơn giá thực → tool hỏi lại, không bịa định mức.
