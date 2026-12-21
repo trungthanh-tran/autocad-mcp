@@ -128,6 +128,10 @@ Hai tool `design_house_plan` và `design_house_cost` dựng nhanh một phương
   "phai":"đường bê tông"}`) và `lo_lien_ke` (vd `{"trai":"LK-2","sau":"LK-3"}`) để vẽ thửa chủ thể trong khu phân lô:
   đường tiếp giáp, lô liền kề, mũi tên hướng, kích thước mặt tiền/chiều sâu. Là **sơ đồ minh hoạ** — ranh/kích thước
   chính xác theo sổ đỏ/trích lục. Sơ đồ vị trí thành bản vẽ đầu trong bộ chuẩn A3 và một mục trong tài liệu phương án.
+  - **Đúng hình thửa**: thửa không vuông (hình thang, có cạnh vát…) thì truyền `dinh_thua` = danh sách đỉnh theo sổ đỏ,
+    `[[x,y],…]` mét, gốc góc trước-trái, mặt tiền ở dưới, đi ngược chiều kim đồng hồ. Thửa vẽ đúng đa giác, gắn nhãn
+    chiều dài từng cạnh; **footprint nhà là chữ nhật nội tiếp** (ôm cạnh ngắn, dồn về sau), phần vát trước là **sân /
+    khoảng lùi**. Bỏ trống `dinh_thua` = vẽ chữ nhật mặt tiền × sâu.
 - **Tài liệu phương án đầy đủ** (`design_house_report` → file HTML): một trang tự chứa (mở bằng trình duyệt, in PDF)
   gồm thông tin dự án, **sơ đồ vị trí**, phương án bố trí, bảng diện tích, số phòng từng tầng, **hình mặt bằng + bộ
   bản vẽ chuẩn nhúng sẵn**, khái toán chi phí (tin cậy A/B), mục còn cần xác nhận (`can_hoi`), căn cứ pháp lý và lưu

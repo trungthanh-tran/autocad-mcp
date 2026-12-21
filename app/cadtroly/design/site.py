@@ -14,6 +14,8 @@ L_RANH_THUA = "RANH-THUA"
 L_DUONG = "DUONG-GT"
 L_LANCAN = "LO-LANCAN"
 L_HUONG = "HUONG-BAC"
+L_NHAXAY = "NHA-XAY"
+L_SAN = "SAN-LUI"
 
 # phía ↔ (dx, dy) hướng ra ngoài thửa
 _CANH = {"truoc": (0, -1), "sau": (0, 1), "trai": (-1, 0), "phai": (1, 0)}
@@ -24,11 +26,30 @@ _CANH_TEN = {"truoc": "mặt tiền", "sau": "phía sau", "trai": "bên trái", 
 class SiteInfo:
     ten_lo: str                      # "LK-1"
     dien_tich_m2: float              # 186.9
-    mat_tien_m: float                # bề rộng mặt tiền
-    chieu_sau_m: float               # chiều sâu
+    mat_tien_m: float                # bề rộng mặt tiền (bao)
+    chieu_sau_m: float               # chiều sâu (bao)
     duong: dict = field(default_factory=dict)     # {"truoc": "đường nhựa", "phai": "đường bê tông"}
     lan_can: dict = field(default_factory=dict)    # {"trai": "LK-2", "sau": "LK-3"}
     ghi_chu: str = ""
+    # Đỉnh đa giác thửa THEO SỔ ĐỎ/TRÍCH LỤC, mét, gốc góc trước-trái, mặt tiền ở dưới (y nhỏ),
+    # đi ngược chiều kim đồng hồ. Có thì vẽ đúng hình; bỏ trống = chữ nhật mat_tien×chieu_sau.
+    dinh: list = field(default_factory=list)
+    xay_rong: float = 0.0            # footprint nhà (chữ nhật nội tiếp) rộng × sâu — >0 thì vẽ kèm
+    xay_sau: float = 0.0
+
+    def polygon(self) -> list[tuple[float, float]]:
+        """Đỉnh đa giác đã dời về gốc (0,0) ở góc nhỏ nhất. Mặc định chữ nhật."""
+        if self.dinh and len(self.dinh) >= 3:
+            xs = [p[0] for p in self.dinh]
+            ys = [p[1] for p in self.dinh]
+            mnx, mny = min(xs), min(ys)
+            return [(x - mnx, y - mny) for x, y in self.dinh]
+        W, D = self.mat_tien_m, self.chieu_sau_m
+        return [(0.0, 0.0), (W, 0.0), (W, D), (0.0, D)]
+
+    def bbox(self) -> tuple[float, float]:
+        pts = self.polygon()
+        return max(p[0] for p in pts), max(p[1] for p in pts)
 
     def kich_thuoc_khung(self) -> tuple[float, float, float, float]:
         """Lề (trái, phải, dưới, trên) cho đường/lô liền kề mỗi phía."""
@@ -38,7 +59,8 @@ class SiteInfo:
 
 
 def _ensure_site_layers(doc):
-    for name, color in [(L_RANH_THUA, 1), (L_DUONG, 8), (L_LANCAN, 9), (L_HUONG, 7)]:
+    for name, color in [(L_RANH_THUA, 1), (L_DUONG, 8), (L_LANCAN, 9), (L_HUONG, 7),
+                        (L_NHAXAY, 3), (L_SAN, 8)]:
         if name not in doc.layers:
             doc.layers.add(name, color=color)
 
@@ -55,16 +77,24 @@ def _mui_ten_bac(msp, x, y, size, th):
 
 def site_extent(site: SiteInfo) -> tuple[float, float]:
     lt, ph, du, tr = site.kich_thuoc_khung()
-    return site.mat_tien_m + lt + ph, site.chieu_sau_m + du + tr
+    W, D = site.bbox()
+    return W + lt + ph, D + du + tr
+
+
+def _centroid(pts):
+    n = len(pts)
+    return sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
 
 
 def draw_site(msp, ox: float, oy: float, site: SiteInfo, th: float) -> None:
-    """Vẽ sơ đồ vị trí, gốc khung ở (ox, oy)."""
-    lt, ph, du, tr = site.kich_thuoc_khung()
-    W, D = site.mat_tien_m, site.chieu_sau_m
-    sx, sy = ox + lt, oy + du                       # góc dưới-trái của thửa chủ thể
+    """Vẽ sơ đồ vị trí, gốc khung ở (ox, oy). Vẽ đúng hình đa giác thửa nếu có."""
+    import math
 
-    # đường giao thông các phía (dải có hatch nhạt)
+    lt, ph, du, tr = site.kich_thuoc_khung()
+    W, D = site.bbox()                              # kích thước bao
+    sx, sy = ox + lt, oy + du                       # góc dưới-trái của bao thửa
+
+    # đường giao thông các phía (dải, theo khung bao)
     for canh, ten in site.duong.items():
         if canh == "truoc":
             _rect(msp, sx - 0.5, sy - du, W + 1.0, du * 0.8, L_DUONG)
@@ -79,9 +109,8 @@ def draw_site(msp, ox: float, oy: float, site: SiteInfo, th: float) -> None:
             _rect(msp, sx - lt, sy - 0.5, lt * 0.8, D + 1.0, L_DUONG)
             _text(msp, ten, sx - lt * 0.6, sy + D / 2, h=th, layer=L_DUONG, align="MIDDLE_CENTER")
 
-    # lô liền kề các phía (hình chữ nhật nhãn)
+    # lô liền kề các phía (hình chữ nhật nhãn, theo khung bao)
     for canh, nhan in site.lan_can.items():
-        dx, dy = _CANH.get(canh, (0, 0))
         if canh in ("trai", "phai"):
             bx = sx - lt * 0.9 if canh == "trai" else sx + W + ph * 0.1
             _rect(msp, bx, sy, lt * 0.8 if canh == "trai" else ph * 0.8, D, L_LANCAN)
@@ -91,11 +120,47 @@ def draw_site(msp, ox: float, oy: float, site: SiteInfo, th: float) -> None:
             _rect(msp, sx, by, W, du * 0.8 if canh == "truoc" else tr * 0.8, L_LANCAN)
             _text(msp, nhan, sx + W / 2, by + (du * 0.4 if canh == "truoc" else tr * 0.4), h=th, layer=L_LANCAN)
 
-    # thửa chủ thể (highlight, nét đậm)
-    _rect(msp, sx, sy, W, D, L_RANH_THUA)
-    _rect(msp, sx + 0.12, sy + 0.12, W - 0.24, D - 0.24, L_RANH_THUA)
-    _text(msp, f"{site.ten_lo}\n{site.dien_tich_m2:g} m²\n(mặt tiền {W:g} m · sâu {D:g} m)",
-          sx + W / 2, sy + D / 2, h=th * 1.3, layer=L_RANH_THUA)
+    # thửa chủ thể (ĐÚNG HÌNH ĐA GIÁC, highlight nét đậm kép)
+    pts = [(sx + x, sy + y) for x, y in site.polygon()]
+    cx, cy = _centroid(pts)
+    for scale in (1.0, 0.985):                      # viền kép cho đậm
+        poly = [(cx + (x - cx) * scale, cy + (y - cy) * scale) for x, y in pts]
+        try:
+            msp.add_lwpolyline(poly, close=True, dxfattribs={"layer": L_RANH_THUA})
+        except Exception:
+            pass
+    # nhãn chiều dài từng cạnh (đặt phía ngoài, lệch khỏi tâm)
+    n = len(pts)
+    for i in range(n):
+        x1, y1 = pts[i]
+        x2, y2 = pts[(i + 1) % n]
+        L = math.hypot(x2 - x1, y2 - y1)
+        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        vx, vy = mx - cx, my - cy
+        d = math.hypot(vx, vy) or 1.0
+        ex, ey = mx + vx / d * th * 1.4, my + vy / d * th * 1.4
+        _text(msp, f"{L:.2f}", ex, ey, h=th * 0.85, layer=L_RANH_THUA, align="MIDDLE_CENTER")
+    _text(msp, f"{site.ten_lo} · {site.dien_tich_m2:g} m² · mặt tiền ~{site.mat_tien_m:g} m",
+          cx, sy + D - max(0.7, D * 0.035), h=th * 1.05, layer=L_RANH_THUA, align="MIDDLE_CENTER")
+
+    # footprint nhà (chữ nhật NỘI TIẾP, dồn về sau) + phần vát trước = sân/khoảng lùi
+    if site.xay_rong > 0 and site.xay_sau > 0:
+        local = site.polygon()
+        ccy = _centroid(local)[1]
+        # đỉnh "vát" phía trước = y lớn nhất trong nửa trước (y < tâm); chữ nhật đủ rộng phải nằm trên mức này
+        front_peak = max([y for _x, y in local if y < ccy] or [0.0])
+        bw = min(site.xay_rong, W)
+        inscribable = max(1.0, D - front_peak)       # chiều sâu nội tiếp đủ bề rộng (ôm cạnh ngắn)
+        bd = min(site.xay_sau, inscribable)
+        bx = sx + (W - bw) / 2                       # căn giữa bề rộng
+        by = sy + (D - bd)                           # dồn sát mặt sau
+        _rect(msp, bx, by, bw, bd, L_NHAXAY)
+        _rect(msp, bx + 0.1, by + 0.1, bw - 0.2, bd - 0.2, L_NHAXAY)
+        _text(msp, f"NHÀ XÂY\n{bw:g}×{bd:g} m", bx + bw / 2, by + bd / 2,
+              h=th * 1.1, layer=L_NHAXAY, align="MIDDLE_CENTER")
+        if by - sy > th:                             # có dải vát phía trước
+            _text(msp, "SÂN / lùi\n(vát theo ranh)", sx + W / 2, sy + (by - sy) / 2,
+                  h=th * 0.9, layer=L_SAN, align="MIDDLE_CENTER")
 
     # mũi tên hướng Bắc (góc trên-phải khung)
     _mui_ten_bac(msp, sx + W + ph + th * 2, sy + D + tr - th * 2, max(1.2, D * 0.08), th)

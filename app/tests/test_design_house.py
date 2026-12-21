@@ -199,6 +199,23 @@ def test_tai_lieu_co_so_do_vi_tri(tmp_path):
     assert "Sơ đồ vị trí" in t and "LK-1" in t and anh["anh_vi_tri"]
 
 
+def test_thua_da_giac_hinh_thang_va_footprint(tmp_path):
+    """Thửa khai báo bằng đỉnh (hình thang) → vẽ đúng hình, footprint nội tiếp ôm cạnh ngắn."""
+    from pathlib import Path
+
+    from cadtroly.design.site import SiteInfo, render_site_png
+    # LK-1: mặt tiền vát, trái (LK-2) sâu 21.18, phải (đường bê tông) 17.55
+    dinh = [(0, 0), (9.88, 3.63), (9.88, 21.18), (0, 21.18)]
+    lay = compute_layout(HouseSpec(9.88, 17.55, 5, 2.56), tat_ca_tang=True)
+    site = SiteInfo("LK-1", 186.9, 9.88, 21.18, duong={"phai": "đường bê tông"},
+                    dinh=dinh, xay_rong=lay.W, xay_sau=lay.D)
+    pts = site.polygon()
+    assert pts[0] == (0.0, 0.0) and max(y for _x, y in pts) == 21.18   # đúng đỉnh, không bị ép chữ nhật
+    assert site.bbox() == (9.88, 21.18)
+    p = render_site_png(site, tmp_path / "thang.png")
+    assert p and Path(p).exists()
+
+
 def test_export_cost_excel(tmp_path):
     lay = compute_layout(HouseSpec(rong_lo_m=6, sau_lo_m=16, so_tang=4, dien_tich_thang_may_m2=2.56))
     res = estimate_cost(lay, suat_dau_tu_dong_m2=7_000_000, don_gia_thang_may_dong=350_000_000,

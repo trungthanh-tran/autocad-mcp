@@ -460,6 +460,9 @@ def register(mcp: FastMCP) -> None:
         dien_tich_lo_m2: Annotated[float | None, "Diện tích lô theo sổ đỏ/trích lục; bỏ trống = rộng×sâu"] = None,
         duong_tiep_giap: Annotated[dict | None, "Đường giáp theo phía: {'truoc':'đường nhựa','phai':'đường bê tông'}"] = None,
         lo_lien_ke: Annotated[dict | None, "Lô liền kề theo phía: {'trai':'LK-2','sau':'LK-3'}"] = None,
+        dinh_thua: Annotated[list | None, "Đỉnh đa giác thửa theo sổ đỏ (mét), [[x,y],...] gốc góc trước-trái, "
+                                          "mặt tiền ở dưới, ngược chiều kim đồng hồ — vẽ đúng hình thửa (vd hình thang). "
+                                          "Bỏ trống = vẽ chữ nhật mat_tien×sâu"] = None,
         ctx: Context = None,
     ) -> dict:
         """Lập TÀI LIỆU PHƯƠNG ÁN đầy đủ (một file HTML tự chứa, mở bằng trình duyệt / in PDF).
@@ -483,11 +486,13 @@ def register(mcp: FastMCP) -> None:
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
         site = None
-        if ten_lo or duong_tiep_giap or lo_lien_ke:
+        if ten_lo or duong_tiep_giap or lo_lien_ke or dinh_thua:
             from ..design.site import SiteInfo
+            dinh = [(float(p[0]), float(p[1])) for p in dinh_thua] if dinh_thua else []
             site = SiteInfo(ten_lo=ten_lo or "Lô đất", dien_tich_m2=dien_tich_lo_m2 or round(rong_lo_m * sau_lo_m, 1),
                             mat_tien_m=rong_lo_m, chieu_sau_m=sau_lo_m,
-                            duong=duong_tiep_giap or {}, lan_can=lo_lien_ke or {})
+                            duong=duong_tiep_giap or {}, lan_can=lo_lien_ke or {}, dinh=dinh,
+                            xay_rong=layout.W, xay_sau=layout.D)
         hoi_layout = layout_questions(spec, layout)
         out_p = Path(out) if out else cfg.kho / "out" / "phuong-an-nha-cho-thue.html"
         html_path, anh = export_report(layout, res, out_p, scale=ty_le, can_hoi_layout=hoi_layout, site=site)
