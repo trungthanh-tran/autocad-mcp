@@ -3,6 +3,7 @@
   drawing_read / drawing_entities      đọc bản vẽ thành số liệu (reader riêng, ezdxf)
   takeoff_propose/decide/compute/export/run   luồng A bóc khối lượng ra Excel có truy vết
   takeoff_earthwork / takeoff_rebar    cầu đường: đào đắp từ trắc ngang, thống kê thép từ ghi chú
+  design_house_plan / design_house_cost  nhà cho thuê: sơ phác mặt bằng ra DXF + ước tính chi phí sơ bộ
   approval_execute                     chạy thao tác phá huỷ đã được người dùng đồng ý (approval.py)
   check_rulesets / check_run           luồng D kiểm tra theo bộ quy tắc
   knowledge_*                          kho tri thức, skill
@@ -19,6 +20,18 @@ from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 
 from ..check.engine import check_drawing, load_ruleset, summarize
+from ..design import (
+    compute_layout,
+    draw_dxf,
+    draw_standard_dxf,
+    estimate_cost,
+    export_cost,
+    layout_questions,
+    render_floor_pngs,
+    render_overview_png,
+    render_sheet_pngs,
+)
+from ..design.house import LUU_Y as LUU_Y_DESIGN, HouseSpec
 from ..takeoff.calc import compute, stats, takeoff_questions
 from ..takeoff.civil import earthwork, rebar, rebar_by_diameter, rebar_questions
 from ..takeoff.excel import export_earthwork, export_excel, export_rebar
@@ -34,6 +47,7 @@ CADTROLY_TOOL_NAMES = frozenset({
     "drawing_read", "drawing_entities",
     "takeoff_propose", "takeoff_decide", "takeoff_compute", "takeoff_export", "takeoff_run",
     "takeoff_earthwork", "takeoff_rebar",
+    "design_house_plan", "design_house_cost",
     "check_rulesets", "check_run",
     "knowledge_industries", "knowledge_standards", "knowledge_standard_add", "knowledge_standard_delete",
     "knowledge_status", "knowledge_rules_export", "knowledge_rules_import", "knowledge_skills", "knowledge_skill_toggle", "knowledge_skill_add",
@@ -247,6 +261,179 @@ def register(mcp: FastMCP) -> None:
                        "tong_kg": i.tong_kg, "tin_cay": i.tin_cay, "ghi_chu": i.ghi_chu, "text": i.text,
                        "handles": i.handles} for i in items],
             "excel": xl,
+        }
+
+    # ------------------------------------------------------- nhà cho thuê (thiết kế)
+    def _build_spec(
+        rong_lo_m, sau_lo_m, so_tang, dien_tich_thang_may_m2, loai_phong,
+        lui_truoc_m, lui_sau_m, lui_trai_m, lui_phai_m, xac_nhan_khoang_lui,
+        rong_hanh_lang_m, rong_ve_thang_m, so_thang_thoat_nan,
+        dien_tich_phong_ky_thuat_pccc_m2, xac_nhan_pccc,
+        rong_phong_m, tuong_day_m, cao_tang_m, de_xe_tang_1,
+    ) -> HouseSpec:
+        if loai_phong not in ("phong_tro", "can_ho"):
+            raise ToolError("loai_phong phải là 'phong_tro' hoặc 'can_ho'.")
+        if rong_lo_m <= 0 or sau_lo_m <= 0 or so_tang < 1:
+            raise ToolError("rong_lo_m, sau_lo_m phải > 0 và so_tang ≥ 1.")
+        return HouseSpec(
+            rong_lo_m=rong_lo_m, sau_lo_m=sau_lo_m, so_tang=int(so_tang),
+            dien_tich_thang_may_m2=dien_tich_thang_may_m2, loai_phong=loai_phong,
+            lui_truoc_m=lui_truoc_m, lui_sau_m=lui_sau_m, lui_trai_m=lui_trai_m, lui_phai_m=lui_phai_m,
+            xac_nhan_khoang_lui=xac_nhan_khoang_lui, rong_hanh_lang_m=rong_hanh_lang_m,
+            rong_ve_thang_m=rong_ve_thang_m, so_thang_thoat_nan=int(so_thang_thoat_nan),
+            dien_tich_phong_ky_thuat_pccc_m2=dien_tich_phong_ky_thuat_pccc_m2, xac_nhan_pccc=xac_nhan_pccc,
+            rong_phong_m=rong_phong_m, tuong_day_m=tuong_day_m, cao_tang_m=cao_tang_m,
+            de_xe_tang_1=de_xe_tang_1,
+        )
+
+    @mcp.tool(tags={"design"})
+    async def design_house_plan(
+        rong_lo_m: Annotated[float, "Bề rộng thửa đất, mặt tiền (m)"],
+        sau_lo_m: Annotated[float, "Chiều sâu thửa đất (m)"],
+        so_tang: Annotated[int, "Số tầng nổi"],
+        dien_tich_thang_may_m2: Annotated[float | None, "Diện tích hố thang máy tối thiểu (m²), vd 2.56 (1.6×1.6)"] = None,
+        loai_phong: Annotated[str, "phong_tro (phòng trọ khép kín) | can_ho (căn hộ mini)"] = "phong_tro",
+        out: Annotated[str | None, "File .dxf; bỏ trống = kho/out/nha-cho-thue.dxf"] = None,
+        lui_truoc_m: float = 0.0, lui_sau_m: float = 0.0, lui_trai_m: float = 0.0, lui_phai_m: float = 0.0,
+        xac_nhan_khoang_lui: Annotated[bool, "True khi người dùng đã xác nhận khoảng lùi theo quy hoạch"] = False,
+        rong_hanh_lang_m: Annotated[float, "Bề rộng hành lang thoát nạn (m)"] = 1.2,
+        rong_ve_thang_m: Annotated[float, "Bề rộng một vế thang bộ (m)"] = 1.0,
+        so_thang_thoat_nan: Annotated[int, "Số thang bộ thoát nạn (1 hoặc 2)"] = 1,
+        dien_tich_phong_ky_thuat_pccc_m2: Annotated[float, "Diện tích phòng bơm/kỹ thuật PCCC ở tầng 1 (m²), 0=không vẽ"] = 0.0,
+        xac_nhan_pccc: Annotated[bool, "True khi người dùng đã xác nhận thông số thoát nạn/PCCC theo QCVN 06:2022"] = False,
+        rong_phong_m: Annotated[float, "Bề rộng mỗi phòng dọc hành lang (m); 0 = tự theo loại phòng"] = 0.0,
+        tuong_day_m: float = 0.2, cao_tang_m: float = 3.3,
+        de_xe_tang_1: Annotated[bool, "Tầng 1 dành khoảng mặt tiền để xe"] = True,
+        ve_tat_ca_tang: Annotated[bool, "Vẽ riêng từng tầng (1..N); mặc định chỉ tầng 1 + 1 tầng điển hình"] = False,
+        ban_ve_chuan: Annotated[bool, "Xuất bộ bản vẽ CHUẨN: mỗi tầng + mặt cắt + mặt đứng trong khung A3 có khung tên "
+                                      "và tỉ lệ, để chuyên gia thẩm định (tự vẽ mặt bằng tất cả các tầng)"] = False,
+        ty_le: Annotated[int | None, "Tỉ lệ bản vẽ chuẩn, ví dụ 100 cho 1:100; bỏ trống = tự chọn vừa khổ A3"] = None,
+        ve_dxf: Annotated[bool, "Xuất file DXF (False = chỉ trả số liệu bố trí)"] = True,
+        xuat_png: Annotated[bool, "Xuất kèm ảnh PNG (mỗi tầng + ảnh tổng; bản vẽ chuẩn → ảnh cả bộ)"] = True,
+        ctx: Context = None,
+    ) -> dict:
+        """Sơ phác mặt bằng nhà ở cho thuê từ kích thước đất, số tầng, hố thang máy và yêu cầu thoát nạn/PCCC.
+
+        Bố trí lõi thang bộ + thang máy + hành lang, phòng/căn hộ hai bên (lô hẹp → một dãy), mỗi phòng có WC;
+        tầng 1 có chỗ để xe và phòng kỹ thuật PCCC. Xuất DXF (ezdxf, đơn vị mét) + ảnh PNG từng tầng và ảnh tổng.
+        ban_ve_chuan=True → bộ bản vẽ chuẩn A3 có khung tên + tỉ lệ: mặt bằng từng tầng, mặt cắt A–A, mặt đứng.
+        Không suy diễn: khoảng lùi, kích thước hố thang máy, yêu cầu PCCC chưa xác nhận → trả can_hoi. Kết quả là
+        SƠ PHÁC để nghiên cứu phương án, KHÔNG phải hồ sơ thiết kế — phải do KTS/kỹ sư có chứng chỉ triển khai và
+        thẩm duyệt PCCC theo QCVN 06:2022/BXD, tuân thủ quy hoạch địa phương."""
+        lc = _ctx(ctx)
+        st, kho, cfg = lc["state"], lc["kho"], lc["cfg"]
+        spec = _build_spec(rong_lo_m, sau_lo_m, so_tang, dien_tich_thang_may_m2, loai_phong,
+                           lui_truoc_m, lui_sau_m, lui_trai_m, lui_phai_m, xac_nhan_khoang_lui,
+                           rong_hanh_lang_m, rong_ve_thang_m, so_thang_thoat_nan,
+                           dien_tich_phong_ky_thuat_pccc_m2, xac_nhan_pccc,
+                           rong_phong_m, tuong_day_m, cao_tang_m, de_xe_tang_1)
+        try:
+            # bản vẽ chuẩn luôn vẽ mặt bằng tất cả các tầng để thẩm định
+            layout = compute_layout(spec, tat_ca_tang=ve_tat_ca_tang or ban_ve_chuan)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        hoi = layout_questions(spec, layout)
+        dxf, pngs, png_tong, ban_ve_info = None, [], None, None
+        if ve_dxf:
+            out_p = Path(out) if out else cfg.kho / "out" / ("nha-cho-thue-chuan.dxf" if ban_ve_chuan
+                                                             else "nha-cho-thue.dxf")
+            if ban_ve_chuan:
+                dxf, ban_ve_info = draw_standard_dxf(layout, out_p, scale=ty_le)
+                if xuat_png:
+                    png_tong = render_sheet_pngs(layout, out_p.with_suffix(".png"), scale=ty_le)
+            else:
+                dxf = str(draw_dxf(layout, out_p))
+                if xuat_png:
+                    pngs = render_floor_pngs(layout, out_p.with_suffix(""))
+                    png_tong = render_overview_png(layout, out_p.with_name(out_p.stem + "-tong-hop.png"))
+            st.designs[st.key(out_p)] = layout
+        kho.log("design", "house_plan", rong=rong_lo_m, sau=sau_lo_m, tang=so_tang, out=dxf,
+                chuan=ban_ve_chuan, png=len(pngs), can_hoi=len(hoi))
+        return {
+            "can_hoi": hoi,
+            "huong_dan": _ASK if hoi else "",
+            "luu_y": LUU_Y_DESIGN,
+            "dien_tich": layout.dien_tich,
+            "canh_bao": layout.canh_bao,
+            "kieu_bo_tri": layout.kieu_bo_tri,
+            "tang": [{"ten": fl.ten, "so_phong": fl.so_phong, "dien_tich_phong_m2": fl.dien_tich_phong_m2,
+                      "cac_khoi": [c.to_dict() for c in fl.rects]} for fl in layout.floors],
+            "dxf": dxf,
+            "ban_ve_chuan": ban_ve_info,          # {ty_le, scale, so_ban_ve, kho_giay} khi ban_ve_chuan=True
+            "png": pngs,                          # ảnh từng tầng (chế độ thường)
+            "png_tong_hop": png_tong,             # ảnh tổng (chế độ thường) hoặc ảnh cả bộ bản vẽ chuẩn
+            "png_ghi_chu": "" if (not ve_dxf or not xuat_png or png_tong or pngs)
+                           else "Không render được PNG (thiếu matplotlib?).",
+            "goi_y": "Gọi design_house_cost với cùng kích thước (hoặc plan=<đường dẫn DXF>) để ước tính chi phí; "
+                     "truyền out=<.xlsx> để xuất bảng chi phí ra Excel.",
+        }
+
+    @mcp.tool(tags={"design"})
+    async def design_house_cost(
+        plan: Annotated[str | None, "Đường dẫn DXF đã tạo bởi design_house_plan để dùng lại bố trí; "
+                                    "bỏ trống thì nhập kích thước bên dưới"] = None,
+        out: Annotated[str | None, "File .xlsx để xuất bảng chi phí; bỏ trống = không xuất, chỉ trả số liệu"] = None,
+        rong_lo_m: float | None = None, sau_lo_m: float | None = None, so_tang: int | None = None,
+        dien_tich_thang_may_m2: float | None = None, loai_phong: str = "phong_tro",
+        lui_truoc_m: float = 0.0, lui_sau_m: float = 0.0, lui_trai_m: float = 0.0, lui_phai_m: float = 0.0,
+        de_xe_tang_1: bool = True,
+        muc_hoan_thien: Annotated[str, "pho_thong | trung_binh | kha | cao_cap (dùng suất đầu tư THAM KHẢO)"] = "trung_binh",
+        suat_dau_tu_dong_m2: Annotated[float | None, "Đơn giá xây dựng người dùng nhập (đồng/m² sàn); có thì ưu tiên"] = None,
+        co_thang_may: Annotated[bool | None, "Có thang máy không; bỏ trống = theo bố trí (có hố thang)"] = None,
+        don_gia_thang_may_dong: Annotated[float | None, "Báo giá thang máy trọn gói (đồng); có thì ưu tiên"] = None,
+        tinh_pccc: Annotated[bool, "Tính chi phí hệ thống PCCC"] = True,
+        pccc_dong_m2: Annotated[float | None, "Đơn giá PCCC người dùng nhập (đồng/m² sàn)"] = None,
+        he_so_mong: Annotated[float | None, "Hệ số quy đổi móng theo footprint; bỏ trống = tham khảo 0.3"] = None,
+        he_so_mai: Annotated[float | None, "Hệ số quy đổi mái/tum; bỏ trống = tham khảo 0.3"] = None,
+        chi_phi_khac: Annotated[dict | None, "Chi phí khác người dùng thêm {'tên': số_tiền_đồng}"] = None,
+        ctx: Context = None,
+    ) -> dict:
+        """Ước tính chi phí xây dựng SƠ BỘ theo suất đầu tư (đồng/m² sàn) từ bố trí nhà cho thuê.
+
+        Dùng lại bố trí qua plan=<DXF> hoặc nhập kích thước. Số liệu lấy từ bảng THAM KHẢO → tin cậy B, có ghi nguồn;
+        người dùng nhập đơn giá của mình → tin cậy A. Thiếu đơn giá thực tế → trả can_hoi (không bịa định mức).
+        Dự toán chính thức lập theo NĐ 206/2026/NĐ-CP và định mức TT 38/2026/TT-BXD."""
+        lc = _ctx(ctx)
+        st, kho = lc["state"], lc["kho"]
+        layout = None
+        if plan:
+            layout = st.designs.get(st.key(plan))
+            if layout is None:
+                raise ToolError("Chưa có bố trí cho plan này trong phiên. Gọi design_house_plan trước, hoặc nhập kích thước.")
+        else:
+            if not (rong_lo_m and sau_lo_m and so_tang):
+                raise ToolError("Thiếu bố trí: truyền plan=<DXF> hoặc nhập rong_lo_m, sau_lo_m, so_tang.")
+            spec = _build_spec(rong_lo_m, sau_lo_m, so_tang, dien_tich_thang_may_m2, loai_phong,
+                               lui_truoc_m, lui_sau_m, lui_trai_m, lui_phai_m, True,
+                               1.2, 1.0, 1, 0.0, True, 0.0, 0.2, 3.3, de_xe_tang_1)
+            try:
+                layout = compute_layout(spec)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from exc
+        try:
+            res = estimate_cost(layout, muc_hoan_thien=muc_hoan_thien, suat_dau_tu_dong_m2=suat_dau_tu_dong_m2,
+                                co_thang_may=co_thang_may, don_gia_thang_may_dong=don_gia_thang_may_dong,
+                                tinh_pccc=tinh_pccc, pccc_dong_m2=pccc_dong_m2, he_so_mong=he_so_mong,
+                                he_so_mai=he_so_mai, chi_phi_khac=chi_phi_khac)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        xl = None
+        if out:
+            xl = str(export_cost(layout, res, out))
+        kho.log("design", "house_cost", tong=res["tong_cong_dong"], muc=muc_hoan_thien,
+                out=xl, can_hoi=len(res["can_hoi"]))
+        return {
+            "can_hoi": res["can_hoi"],
+            "huong_dan": _ASK if res["can_hoi"] else "",
+            "excel": xl,
+            "ghi_chu_tham_khao": res["ghi_chu_tham_khao"],
+            "tong_cong_dong": res["tong_cong_dong"],
+            "suat_binh_quan_dong_m2": res["suat_binh_quan_dong_m2"],
+            "dien_tich_san_m2": res["dien_tich_san_m2"],
+            "dien_tich_quy_doi_m2": res["dien_tich_quy_doi_m2"],
+            "chi_tiet": [{"hang_muc": r.hang_muc, "khoi_luong": r.khoi_luong, "don_vi": r.don_vi,
+                          "don_gia_dong": r.don_gia, "thanh_tien_dong": r.thanh_tien, "tin_cay": r.tin_cay,
+                          "nguon": r.nguon, "ghi_chu": r.ghi_chu} for r in res["rows"]],
         }
 
     # ----------------------------------------------------------------- check

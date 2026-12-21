@@ -75,6 +75,8 @@ Tạo checkpoint, sửa, chụp lại, báo handle đã đổi và lưu thành b
 | Thống kê thép | Thống kê thép bản vẽ trụ T1 theo đường kính, đối chiếu với bảng thống kê trên bản vẽ nếu có. |
 | Kiểm tra trước | Kiểm tra sức khoẻ bản vẽ này trước khi bóc: xref, đơn vị, layer, đối tượng lỗi. Không sửa gì. |
 | Kết cấu, PCCC | Kiểm tra sơ bộ lối thoát nạn, cửa thoát, hành lang, cầu thang, ký hiệu PCCC. Thiếu tiêu chuẩn hoặc số người thì hỏi, không tự điền. |
+| Sơ phác nhà cho thuê | Sơ phác mặt bằng nhà trọ/căn hộ mini trên đất `5×20 m`, 5 tầng, hố thang máy `2.56 m²`, 2 thang thoát nạn, phòng kỹ thuật PCCC `6 m²`. Xuất DXF, cho tôi diện tích sàn và số phòng. Khoảng lùi và PCCC chưa chắc thì hỏi tôi. |
+| Chi phí xây dựng sơ bộ | Ước tính chi phí khu nhà trên theo suất đầu tư mức trung bình (bảng tham khảo), rồi tôi sẽ nhập đơn giá thực `đồng/m²`, báo giá thang máy và PCCC để tính lại. |
 
 Chuẩn layer: `KT-`, `KC-`, `HT-`, `CAU-` là quy ước Việt Nam (`vn`); `A-`, `C-`, `S-` là NCS quốc tế (`ncs`). Không đủ bằng
 chứng thì MCP hỏi lại, không chọn bừa.
@@ -104,6 +106,35 @@ hình. Hình không xác định được tỷ lệ để nguyên ở layout the
 
 > Chuyển `D:\DuAn\HCDS-cot-thep.pdf` sang DWG, vẽ 1:1. Báo tỷ lệ từng hình, số kích thước dựng được và các hình chưa
 > xác định tỷ lệ.
+
+## Nhà cho thuê: sơ phác mặt bằng và chi phí
+
+Hai tool `design_house_plan` và `design_house_cost` dựng nhanh một phương án nhà trọ/căn hộ mini để nghiên cứu.
+
+- **Đầu vào:** kích thước thửa đất, số tầng, diện tích hố thang máy tối thiểu; tuỳ chọn khoảng lùi, bề rộng hành
+  lang, số thang thoát nạn, phòng kỹ thuật PCCC, loại phòng (`phong_tro` khép kín | `can_ho` mini), chiều cao tầng.
+- **Mặt bằng (DXF, đơn vị mét):** tường ngoài, lõi thang bộ + thang máy + hành lang (lô rộng → hành lang giữa hai
+  dãy phòng; lô hẹp → hành lang một bên, một dãy phòng), mỗi phòng có WC và cửa; tầng 1 có chỗ để xe và phòng kỹ
+  thuật PCCC. Có các layer `TUONG`, `THANG`, `THANG_MAY`, `HANH_LANG`, `PHONG`, `WC`, `PCCC`… và kích thước bao.
+  Mặc định vẽ tầng 1 + 1 tầng điển hình; đặt `ve_tat_ca_tang=true` để vẽ riêng từng tầng 1..N.
+- **Ảnh PNG mỗi tầng + ảnh tổng:** kèm theo DXF, tool render mỗi tầng thành `*-01-tang-1-tret.png`… và một **ảnh
+  tổng** `*-tong-hop.png` gộp tất cả tầng (tắt bằng `xuat_png=false`).
+- **Bộ bản vẽ chuẩn A3 để thẩm định** (`ban_ve_chuan=true`): gộp trong một DXF, mỗi bản vẽ nằm trong **khung A3 có
+  khung tên + tỉ lệ** (`ty_le=100` cho 1:100, bỏ trống thì tự chọn vừa khổ): **mặt bằng từng tầng**, **mặt cắt A–A**
+  (chiều cao tầng × số tầng, thang, cao độ) và **mặt đứng** (cửa/cửa sổ, cao độ, parapet). Khung tên ghi rõ "SƠ PHÁC
+  — CHƯA THẨM ĐỊNH" để kỹ sư/KTS có chứng chỉ rà soát rồi triển khai hồ sơ chính thức.
+- **Số liệu trả về:** diện tích xây dựng mỗi sàn, tổng diện tích sàn, số phòng từng tầng và tổng số phòng.
+- **Chi phí sơ bộ:** tính theo suất đầu tư (đồng/m² sàn quy đổi) + thang máy + PCCC. Mỗi dòng có độ tin cậy: **B** =
+  dùng bảng **tham khảo** của tool, **A** = đơn giá bạn tự nhập. Thiếu đơn giá thực → tool hỏi lại, không bịa định mức.
+  Truyền `out=<.xlsx>` cho `design_house_cost` để **xuất bảng chi phí ra Excel** (sheet Chi phí tô màu theo tin cậy,
+  sheet Thông số, sheet Kiểm soát có căn cứ pháp lý).
+
+> Đây là **sơ phác bố trí khối** để so sánh phương án, **không phải hồ sơ thiết kế**. Khoảng lùi/chỉ giới theo quy
+> hoạch địa phương, và số lối thoát nạn, bề rộng hành lang/thang, yêu cầu PCCC phải do KTS/kỹ sư có chứng chỉ triển
+> khai và thẩm duyệt theo **QCVN 06:2022/BXD**. Tool để các thông tin này trong `can_hoi` cho tới khi bạn xác nhận.
+
+> Sơ phác nhà cho thuê đất 5×20 m, 5 tầng, hố thang máy 2.56 m², 2 thang thoát nạn; xuất DXF rồi ước tính chi phí
+> mức trung bình, sau đó tôi nhập đơn giá thực để tính lại.
 
 ## Chụp ảnh
 
