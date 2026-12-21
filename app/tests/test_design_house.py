@@ -10,6 +10,7 @@ from cadtroly.design import (
     draw_standard_dxf,
     estimate_cost,
     export_cost,
+    export_report,
     layout_questions,
     render_floor_pngs,
     render_overview_png,
@@ -144,6 +145,23 @@ def test_ty_le_tu_chon_vua_a3():
     from cadtroly.design.sheets import pick_scale
     assert pick_scale(6, 16) == 100            # lô nhỏ → 1:100
     assert pick_scale(40, 60) >= 200           # lô lớn → tỉ lệ nhỏ hơn để vừa khổ
+
+
+def test_tai_lieu_phuong_an_html(tmp_path):
+    spec = HouseSpec(rong_lo_m=6, sau_lo_m=16, so_tang=4, dien_tich_thang_may_m2=2.56,
+                     dien_tich_phong_ky_thuat_pccc_m2=6, xac_nhan_khoang_lui=True, xac_nhan_pccc=True)
+    lay = compute_layout(spec, tat_ca_tang=True)
+    res = estimate_cost(lay, suat_dau_tu_dong_m2=7_000_000, don_gia_thang_may_dong=350_000_000,
+                        pccc_dong_m2=250_000)
+    p, anh = export_report(lay, res, tmp_path / "phuong-an.html", scale=100,
+                           can_hoi_layout=layout_questions(spec, lay))
+    from pathlib import Path
+    assert Path(p).exists()
+    t = Path(p).read_text(encoding="utf-8")
+    assert "PHƯƠNG ÁN SƠ BỘ" in t and "TỔNG CỘNG" in t
+    assert "QCVN 06:2022" in t                      # lưu ý pháp lý
+    assert "data:image/png;base64" in t             # ảnh nhúng, file tự chứa
+    assert anh["anh_mat_bang"] and anh["anh_ban_ve_chuan"]
 
 
 def test_export_cost_excel(tmp_path):

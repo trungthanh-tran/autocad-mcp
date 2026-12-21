@@ -26,6 +26,7 @@ from ..design import (
     draw_standard_dxf,
     estimate_cost,
     export_cost,
+    export_report,
     layout_questions,
     render_floor_pngs,
     render_overview_png,
@@ -47,7 +48,7 @@ CADTROLY_TOOL_NAMES = frozenset({
     "drawing_read", "drawing_entities",
     "takeoff_propose", "takeoff_decide", "takeoff_compute", "takeoff_export", "takeoff_run",
     "takeoff_earthwork", "takeoff_rebar",
-    "design_house_plan", "design_house_cost",
+    "design_house_plan", "design_house_cost", "design_house_report",
     "check_rulesets", "check_run",
     "knowledge_industries", "knowledge_standards", "knowledge_standard_add", "knowledge_standard_delete",
     "knowledge_status", "knowledge_rules_export", "knowledge_rules_import", "knowledge_skills", "knowledge_skill_toggle", "knowledge_skill_add",
@@ -434,6 +435,68 @@ def register(mcp: FastMCP) -> None:
             "chi_tiet": [{"hang_muc": r.hang_muc, "khoi_luong": r.khoi_luong, "don_vi": r.don_vi,
                           "don_gia_dong": r.don_gia, "thanh_tien_dong": r.thanh_tien, "tin_cay": r.tin_cay,
                           "nguon": r.nguon, "ghi_chu": r.ghi_chu} for r in res["rows"]],
+        }
+
+    @mcp.tool(tags={"design"})
+    async def design_house_report(
+        rong_lo_m: Annotated[float, "Bề rộng thửa đất (m)"],
+        sau_lo_m: Annotated[float, "Chiều sâu thửa đất (m)"],
+        so_tang: Annotated[int, "Số tầng nổi"],
+        dien_tich_thang_may_m2: float | None = None,
+        loai_phong: Annotated[str, "phong_tro | can_ho"] = "phong_tro",
+        out: Annotated[str | None, "File .html; bỏ trống = kho/out/phuong-an-nha-cho-thue.html"] = None,
+        lui_truoc_m: float = 0.0, lui_sau_m: float = 0.0, lui_trai_m: float = 0.0, lui_phai_m: float = 0.0,
+        xac_nhan_khoang_lui: bool = False,
+        rong_hanh_lang_m: float = 1.2, rong_ve_thang_m: float = 1.0, so_thang_thoat_nan: int = 1,
+        dien_tich_phong_ky_thuat_pccc_m2: float = 0.0, xac_nhan_pccc: bool = False,
+        rong_phong_m: float = 0.0, tuong_day_m: float = 0.2, cao_tang_m: float = 3.3, de_xe_tang_1: bool = True,
+        ty_le: Annotated[int | None, "Tỉ lệ bản vẽ chuẩn (vd 100); bỏ trống = tự chọn vừa A3"] = None,
+        muc_hoan_thien: Annotated[str, "pho_thong | trung_binh | kha | cao_cap"] = "trung_binh",
+        suat_dau_tu_dong_m2: float | None = None,
+        don_gia_thang_may_dong: float | None = None, pccc_dong_m2: float | None = None,
+        he_so_mong: float | None = None, he_so_mai: float | None = None,
+        chi_phi_khac: dict | None = None,
+        ctx: Context = None,
+    ) -> dict:
+        """Lập TÀI LIỆU PHƯƠNG ÁN đầy đủ (một file HTML tự chứa, mở bằng trình duyệt / in PDF).
+
+        Gộp: thông tin dự án, phương án bố trí, bảng diện tích, số phòng từng tầng, hình mặt bằng + bộ bản vẽ chuẩn
+        (mặt bằng/mặt cắt/mặt đứng, nhúng ảnh), khái toán chi phí (tin cậy A/B), các mục còn cần xác nhận (can_hoi),
+        căn cứ pháp lý và lưu ý. Kèm xuất DXF bộ bản vẽ chuẩn bên cạnh. Toàn bộ là SƠ PHÁC — không phải hồ sơ thiết kế;
+        đơn giá THAM KHẢO tới khi nhập đơn giá thực; khoảng lùi/PCCC chưa xác nhận → liệt kê trong can_hoi."""
+        lc = _ctx(ctx)
+        st, kho, cfg = lc["state"], lc["kho"], lc["cfg"]
+        spec = _build_spec(rong_lo_m, sau_lo_m, so_tang, dien_tich_thang_may_m2, loai_phong,
+                           lui_truoc_m, lui_sau_m, lui_trai_m, lui_phai_m, xac_nhan_khoang_lui,
+                           rong_hanh_lang_m, rong_ve_thang_m, so_thang_thoat_nan,
+                           dien_tich_phong_ky_thuat_pccc_m2, xac_nhan_pccc,
+                           rong_phong_m, tuong_day_m, cao_tang_m, de_xe_tang_1)
+        try:
+            layout = compute_layout(spec, tat_ca_tang=True)
+            res = estimate_cost(layout, muc_hoan_thien=muc_hoan_thien, suat_dau_tu_dong_m2=suat_dau_tu_dong_m2,
+                                don_gia_thang_may_dong=don_gia_thang_may_dong, pccc_dong_m2=pccc_dong_m2,
+                                he_so_mong=he_so_mong, he_so_mai=he_so_mai, chi_phi_khac=chi_phi_khac)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        hoi_layout = layout_questions(spec, layout)
+        out_p = Path(out) if out else cfg.kho / "out" / "phuong-an-nha-cho-thue.html"
+        html_path, anh = export_report(layout, res, out_p, scale=ty_le, can_hoi_layout=hoi_layout)
+        dxf_path, bv = draw_standard_dxf(layout, out_p.with_suffix(".dxf"), scale=ty_le)
+        st.designs[st.key(out_p.with_suffix(".dxf"))] = layout
+        hoi = hoi_layout + res["can_hoi"]
+        kho.log("design", "house_report", tong=res["tong_cong_dong"], out=html_path, can_hoi=len(hoi))
+        return {
+            "can_hoi": hoi,
+            "huong_dan": _ASK if hoi else "",
+            "luu_y": LUU_Y_DESIGN,
+            "tai_lieu_html": html_path,
+            "ban_ve_dxf": dxf_path,
+            "ban_ve_chuan": bv,
+            "anh": anh,
+            "tong_cong_dong": res["tong_cong_dong"],
+            "dien_tich": layout.dien_tich,
+            "goi_y": "Mở file HTML bằng trình duyệt để xem/in PDF. Nhập đơn giá thực (suat_dau_tu_dong_m2, "
+                     "don_gia_thang_may_dong, pccc_dong_m2) và xác nhận khoảng lùi/PCCC để tài liệu chính xác hơn.",
         }
 
     # ----------------------------------------------------------------- check
