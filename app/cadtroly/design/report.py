@@ -60,7 +60,7 @@ margin:0;max-width:none}}
 
 
 def build_report_html(layout: Layout, cost: dict, *, overview_png=None, sheet_png=None,
-                      can_hoi_layout=None) -> str:
+                      can_hoi_layout=None, site=None, site_png=None) -> str:
     spec = layout.spec
     dt = layout.dien_tich
     loai = "Phòng trọ khép kín" if spec.loai_phong == "phong_tro" else "Căn hộ mini"
@@ -81,6 +81,12 @@ def build_report_html(layout: Layout, cost: dict, *, overview_png=None, sheet_pn
                            f"vế thang {spec.rong_ve_thang_m:g} m"
        + (f" · phòng KT PCCC {spec.dien_tich_phong_ky_thuat_pccc_m2:g} m²"
           if spec.dien_tich_phong_ky_thuat_pccc_m2 else ""))
+    if site is not None:
+        from .site import _CANH_TEN
+        giap = ", ".join(f"{_CANH_TEN.get(k, k)} giáp {v}"
+                         for k, v in {**site.duong, **site.lan_can}.items())
+        tr("Vị trí / lô đất", _esc(f"{site.ten_lo} · {site.dien_tich_m2:g} m² · mặt tiền "
+                                   f"{site.mat_tien_m:g} m × sâu {site.chieu_sau_m:g} m" + (f" · {giap}" if giap else "")))
     tr("Phương án bố trí", _esc(layout.kieu_bo_tri))
     info_tbl = "<table>" + "".join(rows) + "</table>"
 
@@ -119,7 +125,9 @@ def build_report_html(layout: Layout, cost: dict, *, overview_png=None, sheet_pn
                   f"<td>≈ {_tien(cost['suat_binh_quan_dong_m2'])}/m² sàn</td></tr></table>")
 
     # hình
-    figs = _img_tag(overview_png, "Mặt bằng các tầng (sơ phác)") + _img_tag(sheet_png, "Bộ bản vẽ chuẩn A3: mặt bằng · mặt cắt · mặt đứng")
+    figs = (_img_tag(site_png, f"Sơ đồ vị trí {site.ten_lo if site else ''} (minh hoạ, theo sổ đỏ/trích lục)")
+            + _img_tag(overview_png, "Mặt bằng các tầng (sơ phác)")
+            + _img_tag(sheet_png, "Bộ bản vẽ chuẩn A3: vị trí · mặt bằng · mặt cắt · mặt đứng"))
 
     # can_hoi
     asks = (can_hoi_layout or []) + cost.get("can_hoi", [])
@@ -137,7 +145,7 @@ def build_report_html(layout: Layout, cost: dict, *, overview_png=None, sheet_pn
 <div class="sub">{_esc(loai)} · đất {spec.rong_lo_m:g}×{spec.sau_lo_m:g} m · {spec.so_tang} tầng · lập ngày {date.today():%d/%m/%Y}</div>
 <div class="warn">{_esc(LUU_Y)}</div>
 <h2>1. Thông tin dự án</h2>{info_tbl}
-<h2>2. Phương án bố trí</h2>{warn}{figs}
+<h2>2. Vị trí khu đất & phương án bố trí</h2>{warn}{figs}
 <h2>3. Diện tích</h2>{dt_tbl}
 <h2>4. Số phòng theo tầng</h2>{floor_tbl}
 <h2>5. Khái toán chi phí xây dựng (sơ bộ)</h2>
@@ -159,14 +167,19 @@ toán được phê duyệt. Cần KTS/kỹ sư có chứng chỉ triển khai v
 
 
 def export_report(layout: Layout, cost: dict, out: str | Path, *, scale: int | None = None,
-                  can_hoi_layout=None) -> tuple[str, dict]:
+                  can_hoi_layout=None, site=None) -> tuple[str, dict]:
     """Dựng tài liệu phương án HTML (nhúng ảnh). Trả về (đường dẫn, info)."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     stem = out.with_suffix("")
+    site_png = None
+    if site is not None:
+        from .site import render_site_png
+        site_png = render_site_png(site, stem.with_name(stem.name + "-vi-tri.png"))
     ov = render_overview_png(layout, stem.with_name(stem.name + "-mat-bang.png"))
-    sh = render_sheet_pngs(layout, stem.with_name(stem.name + "-ban-ve-chuan.png"), scale=scale)
-    html_text = build_report_html(layout, cost, overview_png=ov, sheet_png=sh, can_hoi_layout=can_hoi_layout)
+    sh = render_sheet_pngs(layout, stem.with_name(stem.name + "-ban-ve-chuan.png"), scale=scale, site=site)
+    html_text = build_report_html(layout, cost, overview_png=ov, sheet_png=sh, can_hoi_layout=can_hoi_layout,
+                                  site=site, site_png=site_png)
     out.write_text(html_text, encoding="utf-8")
-    info = build_standard_doc(layout, scale)[1]
-    return str(out), {"anh_mat_bang": ov, "anh_ban_ve_chuan": sh, "ty_le": info.get("ty_le")}
+    info = build_standard_doc(layout, scale, site)[1]
+    return str(out), {"anh_vi_tri": site_png, "anh_mat_bang": ov, "anh_ban_ve_chuan": sh, "ty_le": info.get("ty_le")}

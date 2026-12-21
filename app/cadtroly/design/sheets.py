@@ -187,12 +187,15 @@ def _dat_vao_khung(draw_fn, msp, sx, sy, f, w_m, h_m, th):
     draw_fn(ox, oy)
 
 
-def _build_views(layout: Layout) -> list[tuple]:
+def _build_views(layout: Layout, site=None) -> list[tuple]:
     """Danh sách bản vẽ: (tên, w_m, h_m, hàm vẽ(msp, ox, oy, th))."""
     spec = layout.spec
     W, D = layout.W, layout.D
     H = spec.cao_tang_m * spec.so_tang + PARAPET
     views: list[tuple] = []
+    if site is not None:
+        from .site import site_view
+        views.append(site_view(site))
     for fl in layout.floors:
         views.append((f"MẶT BẰNG {fl.ten}", W, D,
                       (lambda f=fl: (lambda msp, ox, oy, th: _draw_floor(msp, f, ox, layout, th, oy)))()))
@@ -201,9 +204,9 @@ def _build_views(layout: Layout) -> list[tuple]:
     return views
 
 
-def build_standard_doc(layout: Layout, scale: int | None = None):
+def build_standard_doc(layout: Layout, scale: int | None = None, site=None):
     """Dựng DXF bộ bản vẽ chuẩn. Trả về (doc, info)."""
-    views = _build_views(layout)
+    views = _build_views(layout, site)
     max_w = max(v[1] for v in views)
     max_h = max(v[2] for v in views)
     S = scale or pick_scale(max_w, max_h)
@@ -213,6 +216,9 @@ def build_standard_doc(layout: Layout, scale: int | None = None):
 
     doc = _new_doc()
     _ensure(doc)
+    if site is not None:
+        from .site import _ensure_site_layers
+        _ensure_site_layers(doc)
     msp = doc.modelspace()
     W3, H3 = A3_W * f, A3_H * f
     gap = W3 * 0.08
@@ -228,15 +234,16 @@ def build_standard_doc(layout: Layout, scale: int | None = None):
     return doc, info
 
 
-def draw_standard_dxf(layout: Layout, out: str | Path, scale: int | None = None) -> tuple[str, dict]:
+def draw_standard_dxf(layout: Layout, out: str | Path, scale: int | None = None, site=None) -> tuple[str, dict]:
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    doc, info = build_standard_doc(layout, scale)
+    doc, info = build_standard_doc(layout, scale, site)
     doc.saveas(out)
     return str(out), info
 
 
-def render_sheet_pngs(layout: Layout, out: str | Path, scale: int | None = None, dpi: int = 160) -> str | None:
+def render_sheet_pngs(layout: Layout, out: str | Path, scale: int | None = None, dpi: int = 160,
+                      site=None) -> str | None:
     """Render toàn bộ bộ bản vẽ chuẩn thành một ảnh PNG để xem nhanh. None nếu không render được."""
     try:
         import matplotlib
@@ -248,7 +255,7 @@ def render_sheet_pngs(layout: Layout, out: str | Path, scale: int | None = None,
         return None
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    doc, _ = build_standard_doc(layout, scale)
+    doc, _ = build_standard_doc(layout, scale, site)
     msp = doc.modelspace()
     try:
         fig = plt.figure(figsize=(16, 12))

@@ -456,6 +456,10 @@ def register(mcp: FastMCP) -> None:
         don_gia_thang_may_dong: float | None = None, pccc_dong_m2: float | None = None,
         he_so_mong: float | None = None, he_so_mai: float | None = None,
         chi_phi_khac: dict | None = None,
+        ten_lo: Annotated[str, "Tên lô đất, ví dụ 'LK-1' — có thì vẽ kèm sơ đồ vị trí (hình bối cảnh)"] = "",
+        dien_tich_lo_m2: Annotated[float | None, "Diện tích lô theo sổ đỏ/trích lục; bỏ trống = rộng×sâu"] = None,
+        duong_tiep_giap: Annotated[dict | None, "Đường giáp theo phía: {'truoc':'đường nhựa','phai':'đường bê tông'}"] = None,
+        lo_lien_ke: Annotated[dict | None, "Lô liền kề theo phía: {'trai':'LK-2','sau':'LK-3'}"] = None,
         ctx: Context = None,
     ) -> dict:
         """Lập TÀI LIỆU PHƯƠNG ÁN đầy đủ (một file HTML tự chứa, mở bằng trình duyệt / in PDF).
@@ -478,10 +482,16 @@ def register(mcp: FastMCP) -> None:
                                 he_so_mong=he_so_mong, he_so_mai=he_so_mai, chi_phi_khac=chi_phi_khac)
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
+        site = None
+        if ten_lo or duong_tiep_giap or lo_lien_ke:
+            from ..design.site import SiteInfo
+            site = SiteInfo(ten_lo=ten_lo or "Lô đất", dien_tich_m2=dien_tich_lo_m2 or round(rong_lo_m * sau_lo_m, 1),
+                            mat_tien_m=rong_lo_m, chieu_sau_m=sau_lo_m,
+                            duong=duong_tiep_giap or {}, lan_can=lo_lien_ke or {})
         hoi_layout = layout_questions(spec, layout)
         out_p = Path(out) if out else cfg.kho / "out" / "phuong-an-nha-cho-thue.html"
-        html_path, anh = export_report(layout, res, out_p, scale=ty_le, can_hoi_layout=hoi_layout)
-        dxf_path, bv = draw_standard_dxf(layout, out_p.with_suffix(".dxf"), scale=ty_le)
+        html_path, anh = export_report(layout, res, out_p, scale=ty_le, can_hoi_layout=hoi_layout, site=site)
+        dxf_path, bv = draw_standard_dxf(layout, out_p.with_suffix(".dxf"), scale=ty_le, site=site)
         st.designs[st.key(out_p.with_suffix(".dxf"))] = layout
         hoi = hoi_layout + res["can_hoi"]
         kho.log("design", "house_report", tong=res["tong_cong_dong"], out=html_path, can_hoi=len(hoi))

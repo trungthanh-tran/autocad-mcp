@@ -124,10 +124,14 @@ Hai tool `design_house_plan` và `design_house_cost` dựng nhanh một phương
   khung tên + tỉ lệ** (`ty_le=100` cho 1:100, bỏ trống thì tự chọn vừa khổ): **mặt bằng từng tầng**, **mặt cắt A–A**
   (chiều cao tầng × số tầng, thang, cao độ) và **mặt đứng** (cửa/cửa sổ, cao độ, parapet). Khung tên ghi rõ "SƠ PHÁC
   — CHƯA THẨM ĐỊNH" để kỹ sư/KTS có chứng chỉ rà soát rồi triển khai hồ sơ chính thức.
+- **Sơ đồ vị trí (hình bối cảnh)**: khai báo `ten_lo` (vd `LK-1`), `duong_tiep_giap` (vd `{"truoc":"đường nhựa",
+  "phai":"đường bê tông"}`) và `lo_lien_ke` (vd `{"trai":"LK-2","sau":"LK-3"}`) để vẽ thửa chủ thể trong khu phân lô:
+  đường tiếp giáp, lô liền kề, mũi tên hướng, kích thước mặt tiền/chiều sâu. Là **sơ đồ minh hoạ** — ranh/kích thước
+  chính xác theo sổ đỏ/trích lục. Sơ đồ vị trí thành bản vẽ đầu trong bộ chuẩn A3 và một mục trong tài liệu phương án.
 - **Tài liệu phương án đầy đủ** (`design_house_report` → file HTML): một trang tự chứa (mở bằng trình duyệt, in PDF)
-  gồm thông tin dự án, phương án bố trí, bảng diện tích, số phòng từng tầng, **hình mặt bằng + bộ bản vẽ chuẩn nhúng
-  sẵn**, khái toán chi phí (tin cậy A/B), mục còn cần xác nhận (`can_hoi`), căn cứ pháp lý và lưu ý. Kèm xuất DXF bản
-  vẽ chuẩn bên cạnh.
+  gồm thông tin dự án, **sơ đồ vị trí**, phương án bố trí, bảng diện tích, số phòng từng tầng, **hình mặt bằng + bộ
+  bản vẽ chuẩn nhúng sẵn**, khái toán chi phí (tin cậy A/B), mục còn cần xác nhận (`can_hoi`), căn cứ pháp lý và lưu
+  ý. Kèm xuất DXF bản vẽ chuẩn bên cạnh.
 - **Số liệu trả về:** diện tích xây dựng mỗi sàn, tổng diện tích sàn, số phòng từng tầng và tổng số phòng.
 - **Chi phí sơ bộ:** tính theo suất đầu tư (đồng/m² sàn quy đổi) + thang máy + PCCC. Mỗi dòng có độ tin cậy: **B** =
   dùng bảng **tham khảo** của tool, **A** = đơn giá bạn tự nhập. Thiếu đơn giá thực → tool hỏi lại, không bịa định mức.

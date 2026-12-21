@@ -164,6 +164,41 @@ def test_tai_lieu_phuong_an_html(tmp_path):
     assert anh["anh_mat_bang"] and anh["anh_ban_ve_chuan"]
 
 
+def test_so_do_vi_tri_lk1(tmp_path):
+    from pathlib import Path
+
+    from cadtroly.design.sheets import build_standard_doc
+    from cadtroly.design.site import SiteInfo, render_site_png, site_extent
+    mt, sau = 9.88, round(186.9 / 9.88, 2)
+    site = SiteInfo("LK-1", 186.9, mt, sau, duong={"truoc": "đường nhựa", "phai": "đường bê tông"},
+                    lan_can={"trai": "LK-2", "sau": "LK-3"})
+    w, h = site_extent(site)
+    assert w > mt and h > sau                                   # có chừa lề cho đường/lô liền kề
+    p = render_site_png(site, tmp_path / "vitri.png")
+    assert p and Path(p).exists()
+    # sơ đồ vị trí là bản vẽ đầu trong bộ chuẩn khi có site
+    lay = compute_layout(HouseSpec(mt, sau, 4, 2.56), tat_ca_tang=True)
+    _doc, info = build_standard_doc(lay, scale=100, site=site)
+    assert info["so_ban_ve"] == len(lay.floors) + 3            # +vị trí +mặt cắt +mặt đứng
+    doc, _i = build_standard_doc(lay, scale=100, site=site)
+    tens = {l.dxf.name for l in doc.layers}
+    assert {"RANH-THUA", "DUONG-GT", "LO-LANCAN", "HUONG-BAC"} <= tens
+
+
+def test_tai_lieu_co_so_do_vi_tri(tmp_path):
+    from pathlib import Path
+
+    from cadtroly.design import export_report
+    from cadtroly.design.site import SiteInfo
+    spec = HouseSpec(9.88, 18.92, 5, 2.56, xac_nhan_khoang_lui=True, xac_nhan_pccc=True)
+    lay = compute_layout(spec, tat_ca_tang=True)
+    res = estimate_cost(lay, suat_dau_tu_dong_m2=7_000_000)
+    site = SiteInfo("LK-1", 186.9, 9.88, 18.92, duong={"truoc": "đường nhựa"}, lan_can={"trai": "LK-2"})
+    p, anh = export_report(lay, res, tmp_path / "pa.html", scale=100, site=site)
+    t = Path(p).read_text(encoding="utf-8")
+    assert "Sơ đồ vị trí" in t and "LK-1" in t and anh["anh_vi_tri"]
+
+
 def test_export_cost_excel(tmp_path):
     lay = compute_layout(HouseSpec(rong_lo_m=6, sau_lo_m=16, so_tang=4, dien_tich_thang_may_m2=2.56))
     res = estimate_cost(lay, suat_dau_tu_dong_m2=7_000_000, don_gia_thang_may_dong=350_000_000,
