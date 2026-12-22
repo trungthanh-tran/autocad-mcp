@@ -16,6 +16,7 @@ L_LANCAN = "LO-LANCAN"
 L_HUONG = "HUONG-BAC"
 L_NHAXAY = "NHA-XAY"
 L_SAN = "SAN-LUI"
+L_THANG_NG = "THANG-NGOAI"
 
 # phía ↔ (dx, dy) hướng ra ngoài thửa
 _CANH = {"truoc": (0, -1), "sau": (0, 1), "trai": (-1, 0), "phai": (1, 0)}
@@ -36,6 +37,7 @@ class SiteInfo:
     dinh: list = field(default_factory=list)
     xay_rong: float = 0.0            # footprint nhà (chữ nhật nội tiếp) rộng × sâu — >0 thì vẽ kèm
     xay_sau: float = 0.0
+    thang_ngoai: str = ""            # thang thoát hiểm NGOÀI nhà: "truoc"/"sau"/"trai"/"phai" (sơ phác vị trí)
 
     def polygon(self) -> list[tuple[float, float]]:
         """Đỉnh đa giác đã dời về gốc (0,0) ở góc nhỏ nhất. Mặc định chữ nhật."""
@@ -60,7 +62,7 @@ class SiteInfo:
 
 def _ensure_site_layers(doc):
     for name, color in [(L_RANH_THUA, 1), (L_DUONG, 8), (L_LANCAN, 9), (L_HUONG, 7),
-                        (L_NHAXAY, 3), (L_SAN, 8)]:
+                        (L_NHAXAY, 3), (L_SAN, 8), (L_THANG_NG, 6)]:
         if name not in doc.layers:
             doc.layers.add(name, color=color)
 
@@ -159,8 +161,35 @@ def draw_site(msp, ox: float, oy: float, site: SiteInfo, th: float) -> None:
         _text(msp, f"NHÀ XÂY\n{bw:g}×{bd:g} m", bx + bw / 2, by + bd / 2,
               h=th * 1.1, layer=L_NHAXAY, align="MIDDLE_CENTER")
         if by - sy > th:                             # có dải vát phía trước
-            _text(msp, "SÂN / lùi\n(vát theo ranh)", sx + W / 2, sy + (by - sy) / 2,
-                  h=th * 0.9, layer=L_SAN, align="MIDDLE_CENTER")
+            san_x = sx + W * 0.62 if site.thang_ngoai == "truoc" else sx + W / 2
+            _text(msp, "SÂN / lùi (vát)", san_x, sy + (by - sy) * 0.6,
+                  h=th * 0.85, layer=L_SAN, align="MIDDLE_CENTER")
+
+        # thang thoát hiểm NGOÀI nhà (đua ra sân/khoảng lùi phía khai báo) — sơ phác vị trí
+        if site.thang_ngoai in _CANH:
+            sw, sd = 2.2, 2.4                        # bề rộng × chiều sâu thang (sơ phác)
+            if site.thang_ngoai == "truoc":
+                tx, ty = bx, max(sy + 0.1, by - sd)  # góc trước-trái nhà, đua xuống sân vát
+                tw, tdp = sw, by - ty
+            elif site.thang_ngoai == "sau":
+                tx, ty = bx, by + bd
+                tw, tdp = sw, min(sd, sy + D - (by + bd))
+            elif site.thang_ngoai == "phai":
+                tx, ty = bx + bw, by + bd - sw
+                tw, tdp = min(sd, sx + W - (bx + bw)), sw
+            else:                                    # trai
+                tx, ty = bx - min(sd, bx - sx), by + bd - sw
+                tw, tdp = min(sd, bx - sx), sw
+            if tw > 0.3 and tdp > 0.3:
+                _rect(msp, tx, ty, tw, tdp, L_THANG_NG)
+                for k in range(1, 5):                # vạch bậc thang
+                    yy = ty + tdp * k / 5
+                    try:
+                        msp.add_line((tx, yy), (tx + tw, yy), dxfattribs={"layer": L_THANG_NG})
+                    except Exception:
+                        pass
+                _text(msp, "THANG THOÁT HIỂM\nngoài nhà (sơ phác)", tx + tw / 2, ty - th * 1.6,
+                      h=th * 0.85, layer=L_THANG_NG, align="MIDDLE_CENTER")
 
     # mũi tên hướng Bắc (góc trên-phải khung)
     _mui_ten_bac(msp, sx + W + ph + th * 2, sy + D + tr - th * 2, max(1.2, D * 0.08), th)

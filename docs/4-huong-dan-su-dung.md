@@ -132,6 +132,9 @@ Hai tool `design_house_plan` và `design_house_cost` dựng nhanh một phương
     `[[x,y],…]` mét, gốc góc trước-trái, mặt tiền ở dưới, đi ngược chiều kim đồng hồ. Thửa vẽ đúng đa giác, gắn nhãn
     chiều dài từng cạnh; **footprint nhà là chữ nhật nội tiếp** (ôm cạnh ngắn, dồn về sau), phần vát trước là **sân /
     khoảng lùi**. Bỏ trống `dinh_thua` = vẽ chữ nhật mặt tiền × sâu.
+  - **Thang thoát hiểm ngoài nhà**: `thang_ngoai_nha` = `truoc`/`sau`/`trai`/`phai` để vẽ **vị trí sơ phác** thang thoát
+    hiểm bám ngoài tường phía đó (đua ra sân/khoảng lùi), làm lối thoát nạn thứ 2 mà không ăn diện tích trong nhà. Chỉ
+    là vị trí — buồng thang/bậc/vật liệu chịu lửa/cửa ngăn cháy/cự ly tới ô cửa do **thiết kế PCCC thẩm duyệt**.
 - **Tài liệu phương án đầy đủ** (`design_house_report` → file HTML): một trang tự chứa (mở bằng trình duyệt, in PDF)
   gồm thông tin dự án, **sơ đồ vị trí**, phương án bố trí, bảng diện tích, số phòng từng tầng, **hình mặt bằng + bộ
   bản vẽ chuẩn nhúng sẵn**, khái toán chi phí (tin cậy A/B), mục còn cần xác nhận (`can_hoi`), căn cứ pháp lý và lưu
