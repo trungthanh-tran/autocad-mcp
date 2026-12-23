@@ -32,6 +32,9 @@ ROOT = Path(__file__).resolve().parents[1]
 AB_REPORT = "benchmarks/results/published/ab-v1.5.1-vs-v1.6.0.json"
 AB_BASELINE_LABEL = r"v1\.5\.1"
 AB_CURRENT_LABEL = r"v1\.6\.0"
+#: A checkout without the benchmark tree (a fork that does not ship `benchmarks/`)
+#: skips the checks quoting benchmark values instead of crashing.
+PERF_REPORT = "benchmarks/results/published/perf-ezdxf.json"
 
 
 def _read(relative: str) -> str:
@@ -68,25 +71,43 @@ def _collected_tests() -> int:
     return int(match.group(1))
 
 
+def missing_benchmark_files() -> list[str]:
+    """Benchmark inputs this checkout lacks; empty when the benchmark tree is complete."""
+    need = [
+        AB_REPORT,
+        PERF_REPORT,
+        "benchmarks/__init__.py",
+        "benchmarks/correctness_suite.py",
+        "benchmarks/tasks_v7.py",
+    ]
+    return [rel for rel in need if not (ROOT / rel).exists()]
+
+
 def derived() -> dict[str, object]:
-    """Every number a document is allowed to quote, computed from the tree."""
+    """Every number a document is allowed to quote, computed from the tree.
+
+    Benchmark values are left out when the benchmark tree is missing; the checks
+    that quote them are then reported as SKIP by `run`.
+    """
     sys.path.insert(0, str(ROOT))
     inventory = _json("docs/tool-inventory.json")["totals"]
-    ab = _json(AB_REPORT)["summary"]
-    perf = {
-        w["workload_id"]: w["wall_ms"]
-        for w in _json("benchmarks/results/published/perf-ezdxf.json")["workloads"]
-    }
-
-    from benchmarks import correctness_suite
-    from benchmarks.tasks_v7 import TASKS_V7
-
-    return {
+    values: dict[str, object] = {
         "collected_tests": _collected_tests(),
         "tools": inventory["tools"],
         "resources": inventory["resources"],
         "prompts": inventory["prompts"],
         "groups": inventory["groups"],
+    }
+    if missing_benchmark_files():
+        return values
+
+    ab = _json(AB_REPORT)["summary"]
+    perf = {w["workload_id"]: w["wall_ms"] for w in _json(PERF_REPORT)["workloads"]}
+
+    from benchmarks import correctness_suite
+    from benchmarks.tasks_v7 import TASKS_V7
+
+    values.update({
         "ab_baseline_ref": ab["baseline_ref"],
         "ab_total": ab["total"],
         "ab_old_pass": ab["old_pass"],
@@ -96,7 +117,8 @@ def derived() -> dict[str, object]:
         "suite_checks": len(correctness_suite.CHECKS),
         "matrix_tasks": len(TASKS_V7),
         "perf_ms": perf,
-    }
+    })
+    return values
 
 
 #: (relative path, human label, regex over the file, callable -> expected value)
@@ -182,8 +204,11 @@ CHECKS: list[tuple[str, str, str, str]] = [
 
 def run(verbose: bool = False) -> int:
     values = derived()
+    missing = missing_benchmark_files()
+    if missing:
+        print("SKIP   benchmark checks: this checkout has no " + ", ".join(missing))
 
-    if values["suite_checks"] != values["ab_total"]:
+    if not missing and values["suite_checks"] != values["ab_total"]:
         print(
             f"DRIFT  correctness_suite.py has {values['suite_checks']} checks but the published "
             f"A/B report was run over {values['ab_total']} -- regenerate the report:\n"
@@ -197,8 +222,18 @@ def run(verbose: bool = False) -> int:
             print(f"  {key:20s} {value}")
         print()
 
-    failures = 0
+    failures = checked = skipped = 0
     for relative, label, pattern, key in CHECKS:
+        if key not in values:                     # benchmark value, tree absent
+            skipped += 1
+            if verbose:
+                print(f"  skip {relative:24s} {label:24s} (no benchmark tree)")
+            continue
+        if not (ROOT / relative).exists():
+            skipped += 1
+            print(f"SKIP   {relative}: file not in this checkout ('{label}')")
+            continue
+        checked += 1
         text = _read(relative)
         match = re.search(pattern, text, re.DOTALL)
         expected = values[key]
@@ -218,7 +253,8 @@ def run(verbose: bool = False) -> int:
     if failures:
         print(f"\n{failures} document number(s) disagree with the tree.")
         return 1
-    print(f"ok: {len(CHECKS)} document numbers match the tree")
+    tail = f" ({skipped} skipped)" if skipped else ""
+    print(f"ok: {checked} document numbers match the tree{tail}")
     return 0
 
 
