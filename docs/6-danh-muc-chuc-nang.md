@@ -15,7 +15,7 @@ Phần dưới được sinh tự động từ registry đang chạy bằng `pyt
 
 ## Mục lục theo ngành
 
-Có **278 chức năng chính**, gồm **247 chức năng nền tảng** và chức năng mở rộng. Tên chuẩn mới dùng tiếng Anh; các tên cũ vẫn được MCP hỗ trợ tương thích nhưng không liệt kê trong tài liệu enduser. Các chức năng được xếp theo ngành; chức năng dùng chung nằm ở nhóm đầu. Bấm vào tên để đi đến phần hướng dẫn tương ứng.
+Có **279 chức năng chính**, gồm **247 chức năng nền tảng** và chức năng mở rộng. Tên chuẩn mới dùng tiếng Anh; các tên cũ vẫn được MCP hỗ trợ tương thích nhưng không liệt kê trong tài liệu enduser. Các chức năng được xếp theo ngành; chức năng dùng chung nằm ở nhóm đầu. Bấm vào tên để đi đến phần hướng dẫn tương ứng.
 
 ### Dùng chung
 _Các chức năng có thể dùng cho hầu hết bản vẽ và ngành kỹ thuật._
@@ -312,6 +312,7 @@ _Các chức năng riêng của project cadtroly như tiêu chuẩn, QA và kh�
 - [`approval_execute`](#approval_execute) — mở rộng cadtroly: dùng để thực hiện thao tác đã được đồng ý trong bản vẽ CAD.
 - [`check_rulesets`](#check_rulesets) — mở rộng cadtroly: dùng để kiểm tra các bộ quy tắc trong bản vẽ CAD.
 - [`check_run`](#check_run) — mở rộng cadtroly: dùng để chạy kiểm tra bản vẽ trong bản vẽ CAD.
+- [`design_asbuilt_plan`](#design_asbuilt_plan) — mở rộng cadtroly: dùng để dựng mặt bằng hiện trạng nhà đã có từ ảnh + số đo trong bản vẽ CAD.
 - [`design_house_cost`](#design_house_cost) — mở rộng cadtroly: dùng để ước tính chi phí xây dựng nhà cho thuê trong bản vẽ CAD.
 - [`design_house_plan`](#design_house_plan) — mở rộng cadtroly: dùng để sơ phác mặt bằng nhà cho thuê ra DXF trong bản vẽ CAD.
 - [`design_house_report`](#design_house_report) — mở rộng cadtroly: dùng để lập tài liệu phương án nhà cho thuê (HTML) trong bản vẽ CAD.
@@ -2637,6 +2638,15 @@ Các chức năng riêng của project cadtroly như tiêu chuẩn, QA và khố
 - **Ví dụ gõ vào LLM:**
 
   > Thực hiện chạy kiểm tra bản vẽ trên bản vẽ, báo cáo kết quả và không ghi đè file gốc.
+
+#### design_asbuilt_plan
+
+- **Nhóm:** mở rộng cadtroly
+- **Làm gì:** Thực hiện thao tác dựng mặt bằng hiện trạng nhà đã có từ ảnh + số đo trong bản vẽ CAD.
+- **Dùng khi nào:** Khi cần chức năng mở rộng của cadtroly.
+- **Ví dụ gõ vào LLM:**
+
+  > Nhà trọ đã xây của tôi: tôi gửi ảnh từng phòng và vài số đo (bề ngang nhà, cao tầng). Dựng lại mặt bằng hiện trạng từng tầng ra DXF, phòng nào chưa chắc kích thước thì hỏi tôi.
 
 #### design_house_cost
 

@@ -135,6 +135,12 @@ Hai tool `design_house_plan` và `design_house_cost` dựng nhanh một phương
   - **Thang thoát hiểm ngoài nhà**: `thang_ngoai_nha` = `truoc`/`sau`/`trai`/`phai` để vẽ **vị trí sơ phác** thang thoát
     hiểm bám ngoài tường phía đó (đua ra sân/khoảng lùi), làm lối thoát nạn thứ 2 mà không ăn diện tích trong nhà. Chỉ
     là vị trí — buồng thang/bậc/vật liệu chịu lửa/cửa ngăn cháy/cự ly tới ô cửa do **thiết kế PCCC thẩm duyệt**.
+- **Dựng mặt bằng HIỆN TRẠNG nhà đã có** (`design_asbuilt_plan`): khác với thiết kế nhà mới — đây là **ghép lại
+  nhà đang tồn tại** từ **bảng phòng + số đo** (bạn đo vài mốc thực, AI đọc ảnh từng phòng ước lượng phần còn lại rồi
+  **hỏi xác nhận**). Mỗi phòng khai `{ten, x, y, rong, sau, loai?, cua?, chac_chan?}` (toạ độ mét). Phòng `chac_chan=false`
+  (mới ước lượng từ ảnh) được đưa vào `can_hoi` để đo lại — **không tự chế số đo**. Xuất DXF + PNG từng tầng + ảnh tổng +
+  bộ A3 (mặt bằng/mặt cắt/mặt đứng), đóng dấu **HIỆN TRẠNG — SƠ PHÁC, chưa đo đạc chính xác**; không thay hồ sơ hoàn
+  công/kiểm định.
 - **Tài liệu phương án đầy đủ** (`design_house_report` → file HTML): một trang tự chứa (mở bằng trình duyệt, in PDF)
   gồm thông tin dự án, **sơ đồ vị trí**, phương án bố trí, bảng diện tích, số phòng từng tầng, **hình mặt bằng + bộ
   bản vẽ chuẩn nhúng sẵn**, khái toán chi phí (tin cậy A/B), mục còn cần xác nhận (`can_hoi`), căn cứ pháp lý và lưu

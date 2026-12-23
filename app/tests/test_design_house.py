@@ -235,6 +235,35 @@ def test_thang_thoat_hiem_ngoai_nha(tmp_path):
     assert p and Path(p).exists()
 
 
+def test_asbuilt_dung_hien_trang(tmp_path):
+    """Dựng hiện trạng từ bảng phòng: che_do='hien_trang', đếm phòng đúng, phòng ?→can_hoi, xuất DXF."""
+    from pathlib import Path
+
+    from cadtroly.design import draw_dxf
+    from cadtroly.design.asbuilt import (
+        NhaHT,
+        TangHT,
+        cau_hoi_hien_trang,
+        dung_hien_trang,
+        xep_hanh_lang_giua,
+    )
+    t1 = xep_hanh_lang_giua(
+        trai=[{"ten": "ĐỂ XE", "rong": 3.5, "sau": 6.0, "loai": "de_xe", "cua": False}],
+        phai=[{"ten": "P101", "rong": 3.0, "sau": 4.0}], corridor=1.2)
+    t2 = xep_hanh_lang_giua(
+        trai=[{"ten": "P201", "rong": 3.5, "sau": 4.0}],
+        phai=[{"ten": "P202", "rong": 3.0, "sau": 4.0, "chac_chan": False}], corridor=1.2)
+    nha = NhaHT(tang=[TangHT("Tầng 1 (trệt)", t1), TangHT("Tầng 2", t2)], cao_tang_m=3.3)
+    lay = dung_hien_trang(nha)
+    assert lay.che_do == "hien_trang"
+    assert lay.dien_tich["tong_so_phong"] == 3            # P101 + P201 + P202 (ĐỂ XE không tính)
+    assert lay.canh_bao and "chưa xác nhận" in lay.canh_bao[0]
+    hoi = cau_hoi_hien_trang(nha)
+    assert len(hoi) == 1 and "P202" in hoi[0]["cau_hoi"]   # chỉ phòng chac_chan=False
+    out = draw_dxf(lay, tmp_path / "ht.dxf")
+    assert Path(out).exists()
+
+
 def test_export_cost_excel(tmp_path):
     lay = compute_layout(HouseSpec(rong_lo_m=6, sau_lo_m=16, so_tang=4, dien_tich_thang_may_m2=2.56))
     res = estimate_cost(lay, suat_dau_tu_dong_m2=7_000_000, don_gia_thang_may_dong=350_000_000,

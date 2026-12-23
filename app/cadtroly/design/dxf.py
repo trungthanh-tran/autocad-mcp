@@ -131,7 +131,8 @@ def draw_dxf(layout: Layout, out: str | Path) -> Path:
               "DE_XE=để xe · PCCC=phòng kỹ thuật PCCC")
     _text(msp, legend, 0, legend_y, h=th, layer=L_TEXT, )
     spec = layout.spec
-    info = (f"NHÀ CHO THUÊ — {'phòng trọ khép kín' if spec.loai_phong == 'phong_tro' else 'căn hộ mini'} · "
+    tieu_de_nha = "HIỆN TRẠNG (as-built)" if layout.che_do == "hien_trang" else "NHÀ CHO THUÊ"
+    info = (f"{tieu_de_nha} — {'phòng trọ khép kín' if spec.loai_phong == 'phong_tro' else 'căn hộ mini'} · "
             f"đất {spec.rong_lo_m:g}×{spec.sau_lo_m:g} m · xây {W:g}×{D:g} m · {spec.so_tang} tầng · "
             f"tổng {layout.dien_tich['tong_so_phong']} phòng · sàn XD {layout.dien_tich['dien_tich_san_xd_m2']:g} m²")
     _text(msp, info, 0, legend_y - max(1.2, D * 0.05), h=th * 1.1, layer=L_TEXT)
@@ -239,10 +240,14 @@ def render_overview_png(layout: Layout, out: str | Path, dpi: int = 150) -> str 
             ax.set_title(fl.ten, fontsize=10, pad=4)
         spec = layout.spec
         loai = "phòng trọ khép kín" if spec.loai_phong == "phong_tro" else "căn hộ mini"
+        hienic = "HIỆN TRẠNG (as-built)" if layout.che_do == "hien_trang" else "NHÀ CHO THUÊ"
+        dong2 = ("HIỆN TRẠNG — SƠ PHÁC, chưa đo đạc chính xác; kích thước cần kiểm tra lại"
+                 if layout.che_do == "hien_trang"
+                 else "SƠ PHÁC — không phải hồ sơ thiết kế; thẩm duyệt PCCC theo QCVN 06:2022/BXD")
         fig.suptitle(
-            f"NHÀ CHO THUÊ ({loai}) — đất {spec.rong_lo_m:g}×{spec.sau_lo_m:g} m · {spec.so_tang} tầng · "
+            f"{hienic} ({loai}) — đất {spec.rong_lo_m:g}×{spec.sau_lo_m:g} m · {spec.so_tang} tầng · "
             f"{layout.dien_tich['tong_so_phong']} phòng · sàn XD {layout.dien_tich['dien_tich_san_xd_m2']:g} m²\n"
-            "SƠ PHÁC — không phải hồ sơ thiết kế; thẩm duyệt PCCC theo QCVN 06:2022/BXD",
+            + dong2,
             fontsize=10, y=0.99,
         )
         fig.tight_layout(rect=[0, 0, 1, 0.93])

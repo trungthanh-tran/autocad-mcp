@@ -21,9 +21,15 @@ from fastmcp.exceptions import ToolError
 
 from ..check.engine import check_drawing, load_ruleset, summarize
 from ..design import (
+    LUU_Y_HT,
+    NhaHT,
+    PhongHT,
+    TangHT,
+    cau_hoi_hien_trang,
     compute_layout,
     draw_dxf,
     draw_standard_dxf,
+    dung_hien_trang,
     estimate_cost,
     export_cost,
     export_report,
@@ -48,7 +54,7 @@ CADTROLY_TOOL_NAMES = frozenset({
     "drawing_read", "drawing_entities",
     "takeoff_propose", "takeoff_decide", "takeoff_compute", "takeoff_export", "takeoff_run",
     "takeoff_earthwork", "takeoff_rebar",
-    "design_house_plan", "design_house_cost", "design_house_report",
+    "design_house_plan", "design_house_cost", "design_house_report", "design_asbuilt_plan",
     "check_rulesets", "check_run",
     "knowledge_industries", "knowledge_standards", "knowledge_standard_add", "knowledge_standard_delete",
     "knowledge_status", "knowledge_rules_export", "knowledge_rules_import", "knowledge_skills", "knowledge_skill_toggle", "knowledge_skill_add",
@@ -514,6 +520,65 @@ def register(mcp: FastMCP) -> None:
             "dien_tich": layout.dien_tich,
             "goi_y": "Mở file HTML bằng trình duyệt để xem/in PDF. Nhập đơn giá thực (suat_dau_tu_dong_m2, "
                      "don_gia_thang_may_dong, pccc_dong_m2) và xác nhận khoảng lùi/PCCC để tài liệu chính xác hơn.",
+        }
+
+    @mcp.tool(tags={"design"})
+    async def design_asbuilt_plan(
+        tang: Annotated[list, "Các tầng của nhà ĐÃ CÓ, mỗi tầng = {'ten': 'Tầng 1', 'phong': [ {'ten','x','y',"
+                              "'rong','sau', 'loai'?('phong'|'wc'|'hanh_lang'|'thang'|'thang_may'|'de_xe'|'pccc'), "
+                              "'cua'?(bool), 'chac_chan'?(bool: false = kích thước mới ước lượng từ ảnh, chưa chắc) } ]}. "
+                              "Toạ độ x,y,rộng,sâu tính bằng mét, gốc góc trước-trái mỗi tầng."],
+        out: Annotated[str, "Thư mục/đường dẫn xuất (tiền tố). Bỏ trống = kho/out/nha-hien-trang"] = "",
+        cao_tang_m: Annotated[float, "Chiều cao tầng (m)"] = 3.3,
+        tuong_day_m: Annotated[float, "Bề dày tường (m)"] = 0.2,
+        ten_nha: Annotated[str, "Tên nhà/ghi chú"] = "NHÀ HIỆN TRẠNG",
+        ban_ve_chuan: Annotated[bool, "Xuất kèm bộ bản vẽ chuẩn A3 (mặt bằng + mặt cắt + mặt đứng)"] = True,
+        ty_le: Annotated[int | None, "Tỉ lệ bộ A3 (100 = 1:100); bỏ trống = tự chọn vừa khổ"] = None,
+        ctx: Context = None,
+    ) -> dict:
+        """DỰNG MẶT BẰNG HIỆN TRẠNG (as-built) của nhà ĐÃ CÓ, từ bảng phòng + số đo (không phải thiết kế mới).
+
+        Ghép các phòng (toạ độ, kích thước do người dùng đo + AI ước lượng từ ảnh) thành mặt bằng từng tầng,
+        xuất DXF + PNG từng tầng + ảnh tổng + (tuỳ chọn) bộ A3 mặt bằng/mặt cắt/mặt đứng. Phòng nào kích thước
+        mới ước lượng từ ảnh (chac_chan=false) → đưa vào can_hoi để người dùng đo xác nhận; KHÔNG tự chế số đo.
+        Bản vẽ đóng dấu HIỆN TRẠNG — SƠ PHÁC, chưa đo đạc chính xác; không thay hồ sơ hoàn công/kiểm định."""
+        lc = _ctx(ctx)
+        st, kho, cfg = lc["state"], lc["kho"], lc["cfg"]
+        try:
+            tangs = [TangHT(t.get("ten", f"Tầng {i + 1}"),
+                            [PhongHT(p["ten"], float(p["x"]), float(p["y"]), float(p["rong"]), float(p["sau"]),
+                                     p.get("loai", "phong"), bool(p.get("cua", False)),
+                                     bool(p.get("chac_chan", True))) for p in t.get("phong", [])])
+                     for i, t in enumerate(tang or [])]
+            nha = NhaHT(tang=tangs, cao_tang_m=cao_tang_m, tuong_day_m=tuong_day_m, ten=ten_nha)
+            layout = dung_hien_trang(nha)
+        except (KeyError, ValueError, TypeError) as exc:
+            raise ToolError(f"Bảng phòng chưa hợp lệ: {exc}") from exc
+
+        out_p = Path(out) if out else cfg.kho / "out" / "nha-hien-trang"
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        dxf_path = str(draw_dxf(layout, out_p.with_suffix(".dxf")))
+        pngs = render_floor_pngs(layout, out_p)
+        tong_hop = render_overview_png(layout, out_p.with_name(out_p.name + "-tong-hop.png"))
+        bv = None
+        if ban_ve_chuan:
+            _d, bv = draw_standard_dxf(layout, out_p.with_name(out_p.name + "-A3.dxf"), scale=ty_le)
+            render_sheet_pngs(layout, out_p.with_name(out_p.name + "-A3.png"), scale=ty_le)
+        hoi = cau_hoi_hien_trang(nha)
+        st.designs[st.key(out_p.with_suffix(".dxf"))] = layout
+        kho.log("design", "asbuilt_plan", tang=len(tangs), phong=layout.dien_tich["tong_so_phong"],
+                out=dxf_path, can_hoi=len(hoi))
+        return {
+            "can_hoi": hoi,
+            "huong_dan": _ASK if hoi else "",
+            "luu_y": LUU_Y_HT,
+            "ban_ve_dxf": dxf_path,
+            "png_tang": pngs,
+            "png_tong_hop": tong_hop,
+            "ban_ve_chuan": bv,
+            "dien_tich": layout.dien_tich,
+            "goi_y": "Đây là HIỆN TRẠNG sơ phác. Phòng trong can_hoi cần đo thực rồi gọi lại với kích thước đúng. "
+                     "Mở DXF/PNG để xem.",
         }
 
     # ----------------------------------------------------------------- check

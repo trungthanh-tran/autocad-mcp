@@ -96,6 +96,7 @@ class Layout:
     canh_bao: list[str] = field(default_factory=list)
     dien_tich: dict = field(default_factory=dict)
     kieu_bo_tri: str = ""    # "hành lang giữa" | "hành lang một bên"
+    che_do: str = "thiet_ke"  # "thiet_ke" (nhà mới) | "hien_trang" (as-built, dựng lại từ ảnh/số đo)
 
 
 # ----------------------------------------------------------------------------- bố trí

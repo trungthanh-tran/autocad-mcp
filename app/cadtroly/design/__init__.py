@@ -16,10 +16,21 @@ from .house import (
     estimate_cost,
     layout_questions,
 )
+from .asbuilt import (
+    LUU_Y_HT,
+    NhaHT,
+    PhongHT,
+    TangHT,
+    cau_hoi_hien_trang,
+    dung_hien_trang,
+    xep_hanh_lang_giua,
+)
 
 __all__ = [
     "HouseSpec", "Layout", "Floor", "Rect", "CostRow",
     "compute_layout", "layout_questions", "estimate_cost", "cost_questions",
     "draw_dxf", "render_floor_pngs", "render_overview_png", "export_cost",
     "draw_standard_dxf", "render_sheet_pngs", "export_report", "build_report_html",
+    "NhaHT", "TangHT", "PhongHT", "dung_hien_trang", "cau_hoi_hien_trang",
+    "xep_hanh_lang_giua", "LUU_Y_HT",
 ]
