@@ -3,6 +3,11 @@
 Phiên bản **0.2.0**. MCP server (stdio) cho Claude, Gemini CLI, Copilot, Cursor… để đọc, vẽ, sửa và kiểm tra bản vẽ
 DWG/DXF/PDF: PDF → DWG có phân lớp, bóc khối lượng ra Excel, kiểm tra theo bộ quy tắc, kho tiêu chuẩn và skill chuyên ngành.
 
+**Số liệu release snapshot:** 247 tools, 8 resources, 5 prompt templates của nền upstream (theo
+[`docs/tool-inventory.json`](docs/tool-inventory.json)) · 81 collected tests. Tính cả phần mở rộng cadtroly thì có 280
+tool chính đăng ký — xem [`docs/MCP-TOOL-CATALOG.md`](docs/MCP-TOOL-CATALOG.md). Các số này được
+`scripts/check_doc_numbers.py` đối chiếu với code; sửa code làm đổi số thì cập nhật dòng này.
+
 Fork của [U-C4N/Autocad-MCP](https://github.com/U-C4N/Autocad-MCP) (MIT, xem `UPSTREAM.md`); mã upstream nằm ngay trong
 thư mục này, lớp riêng ở `cadtroly/`.
 
