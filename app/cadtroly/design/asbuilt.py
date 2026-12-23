@@ -167,7 +167,8 @@ def xep_hanh_lang_giua(trai: list[dict], phai: list[dict], *, corridor: float = 
             y += p["sau"] + tuong
         sau_max = max(sau_max, y - tuong - y0)
     if sau_max > 0:
-        out.append(PhongHT("HÀNH LANG", x_corr + tuong, y0, corridor, sau_max, "hanh_lang"))
+        # dãy trái | tường | HÀNH LANG | tường | dãy phải
+        out.append(PhongHT("HÀNH LANG", x_corr, y0, corridor, sau_max, "hanh_lang"))
     return out
 
 

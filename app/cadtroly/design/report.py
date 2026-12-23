@@ -183,3 +183,101 @@ def export_report(layout: Layout, cost: dict, out: str | Path, *, scale: int | N
     out.write_text(html_text, encoding="utf-8")
     info = build_standard_doc(layout, scale, site)[1]
     return str(out), {"anh_vi_tri": site_png, "anh_mat_bang": ov, "anh_ban_ve_chuan": sh, "ty_le": info.get("ty_le")}
+
+
+# ----------------------------------------------------------------------------- thiết kế lại (cải tạo)
+
+def _thang(v) -> str:
+    return f"{v:g} tháng".replace(".", ",") if v is not None else "—"
+
+
+def _cost_rows_html(rows) -> str:
+    body = "".join(
+        f"<tr><td>{_esc(r.hang_muc)}</td>"
+        f"<td class='num'>{'' if r.khoi_luong is None else f'{r.khoi_luong:g}'} {_esc(r.don_vi)}</td>"
+        f"<td class='num'>{_tien(r.don_gia) if r.don_gia else ''}</td>"
+        f"<td class='num'>{_tien(r.thanh_tien) if r.thanh_tien else ''}</td>"
+        f"<td><span class='tc tc{r.tin_cay}'>{r.tin_cay}</span></td>"
+        f"<td>{_esc(r.nguon)}{' — ' + _esc(r.ghi_chu) if r.ghi_chu else ''}</td></tr>"
+        for r in rows if r.thanh_tien)
+    tong = sum(r.thanh_tien or 0 for r in rows)
+    return ("<table><tr><th>Hạng mục</th><th class='num'>Khối lượng</th><th class='num'>Đơn giá</th>"
+            "<th class='num'>Thành tiền</th><th>TC</th><th>Nguồn / ghi chú</th></tr>" + body +
+            f"<tr class='tot'><td colspan='3'>Tổng đầu tư</td><td class='num'>{_tien(tong)}</td>"
+            "<td></td><td></td></tr></table>")
+
+
+def _dong_so_sanh(p, kn) -> str:
+    la_kn = p.ma == kn
+    cls = " class='tot'" if la_kn else ""
+    sao = " ★ khuyến nghị" if la_kn else ""
+    dt = _tien(p.doanh_thu_thang) if p.doanh_thu_thang is not None else "—"
+    them = _thang(p.hoan_von_tang_them_thang) if p.ma != "A" else ""
+    ln = _tien(p.loi_nhuan) if p.loi_nhuan is not None else "—"
+    return (f"<tr{cls}><td><b>{p.ma}</b> — {_esc(p.ten)}{sao}</td>"
+            f"<td class='num'>{p.so_phong}</td><td class='num'>{_thang(p.thi_cong_thang)}</td>"
+            f"<td class='num'>{_tien(p.tong_dau_tu)}</td><td class='num'>{dt}</td>"
+            f"<td class='num'>{_thang(p.hoan_von_thang)}</td><td class='num'>{them}</td>"
+            f"<td class='num'>{ln}</td><td><span class='tc tc{p.tin_cay}'>{p.tin_cay}</span></td></tr>")
+
+
+def build_cai_tao_html(hien_trang: Layout, kq: dict, *, anh: dict) -> str:
+    """Tài liệu so sánh phương án thiết kế lại (HTML tự chứa)."""
+    from .asbuilt import LUU_Y_HT
+    dt = hien_trang.dien_tich
+    n = kq["so_nam_so_sanh"]
+    kn = kq.get("khuyen_nghi")
+    so_sanh = "".join(_dong_so_sanh(p, kn) for p in kq["phuong_an"])
+    chi_tiet = "".join(
+        f"<h2>Phương án {p.ma} — {_esc(p.ten)}</h2><p>{_esc(p.mo_ta)}</p>"
+        f"<div class='sub'>Số phòng: <b>{p.so_phong}</b> · sàn {p.layout.dien_tich['dien_tich_san_xd_m2']:g} m² · "
+        f"bố trí: {_esc(p.layout.kieu_bo_tri)}</div>"
+        "<ul class='ask'>" + "".join(f"<li>{_esc(g)}</li>" for g in p.gia_dinh) + "</ul>"
+        + _cost_rows_html(p.rows) + _img_tag(anh.get(p.ma), f"Mặt bằng phương án {p.ma}")
+        for p in kq["phuong_an"])
+    bo_qua = "".join(f"<div class='warn'>Phương án {k}: {_esc(v)}</div>" for k, v in kq.get("bo_qua", {}).items())
+    ask = "".join(f"<li>{_esc(h['cau_hoi'])} <i>({_esc(h['tham_so'])})</i></li>" for h in kq["can_hoi"])
+    ask_html = (f"<h2>Còn cần bạn xác nhận</h2><ul class='ask'>{ask}</ul>") if ask else ""
+    kn_html = f"<div class='warn'><b>Khuyến nghị:</b> {_esc(kq['ly_do'])}</div>" if kq.get("ly_do") else ""
+    return f"""<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
+<title>Phương án thiết kế lại — so sánh hoàn vốn</title><style>{_CSS}</style></head><body><main>
+<h1>PHƯƠNG ÁN THIẾT KẾ LẠI (CẢI TẠO) NHÀ CHO THUÊ</h1>
+<div class="sub">So sánh theo thời gian hoàn vốn · lập ngày {date.today():%d/%m/%Y} · SƠ PHÁC để chọn phương án,
+không phải dự toán</div>
+<h2>1. Hiện trạng</h2>
+<table><tr><td>Khung nhà</td><td class='num'>{dt['W_xay_dung_m']:g} × {dt['D_xay_dung_m']:g} m</td></tr>
+<tr><td>Số tầng</td><td class='num'>{hien_trang.spec.so_tang}</td></tr>
+<tr><td>Tổng sàn</td><td class='num'>{dt['dien_tich_san_xd_m2']:g} m²</td></tr>
+<tr><td>Số phòng cho thuê</td><td class='num'>{dt['tong_so_phong']}</td></tr></table>
+{_img_tag(anh.get('HT'), 'Mặt bằng hiện trạng (dựng lại từ ảnh/số đo)')}
+<div class="warn">{_esc(LUU_Y_HT)}</div>
+<h2>2. So sánh phương án</h2>
+<div class="sub">Hoàn vốn tính từ lúc khởi công = tháng thi công + tổng đầu tư ÷ doanh thu ròng/tháng.
+"Phần thêm so với A" = thời gian để khoản chi vượt A (kể cả tiền thuê mất thêm khi thi công lâu hơn) thu hồi bằng
+doanh thu tăng thêm. Lợi nhuận sau {n} năm = doanh thu ròng × (12×{n} − tháng thi công) − đầu tư.</div>
+<table><tr><th>Phương án</th><th class='num'>Số phòng</th><th class='num'>Thi công</th><th class='num'>Tổng đầu tư</th>
+<th class='num'>Doanh thu ròng/tháng</th><th class='num'>Hoàn vốn</th><th class='num'>Hoàn vốn phần thêm so với A</th>
+<th class='num'>Lợi nhuận {n} năm</th><th>TC</th></tr>{so_sanh}</table>
+{kn_html}{bo_qua}
+{chi_tiet}
+{ask_html}
+<h2>Căn cứ & lưu ý</h2>
+<ul class="ask"><li>{_esc(kq['ghi_chu'])}</li>
+<li>Thoát nạn, PCCC thẩm duyệt theo QCVN 06:2022/BXD; cải tạo/xây lại theo giấy phép và quy hoạch địa phương.</li>
+<li>{_esc(LUU_Y)}</li></ul>
+<div class="foot">Tài liệu sơ phác do cadtroly lập tự động — KHÔNG phải hồ sơ thiết kế, khảo sát kết cấu hay dự toán
+được phê duyệt.</div>
+</main></body></html>"""
+
+
+def export_cai_tao_report(hien_trang: Layout, kq: dict, out: str | Path) -> tuple[str, dict]:
+    """Xuất tài liệu so sánh + ảnh mặt bằng từng phương án. Trả về (đường dẫn HTML, ảnh)."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stem = out.with_suffix("")
+    anh: dict[str, str | None] = {"HT": render_overview_png(hien_trang, stem.with_name(stem.name + "-hien-trang.png"))}
+    for p in kq["phuong_an"]:
+        anh[p.ma] = anh["HT"] if p.layout is hien_trang else render_overview_png(
+            p.layout, stem.with_name(stem.name + f"-phuong-an-{p.ma}.png"))
+    out.write_text(build_cai_tao_html(hien_trang, kq, anh=anh), encoding="utf-8")
+    return str(out), anh

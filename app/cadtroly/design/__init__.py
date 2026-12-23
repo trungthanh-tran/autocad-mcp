@@ -25,6 +25,8 @@ from .asbuilt import (
     dung_hien_trang,
     xep_hanh_lang_giua,
 )
+from .renovation import PhuongAn, de_xuat_cai_tao, do_dai_vach_trong_m, hoan_von
+from .report import build_cai_tao_html, export_cai_tao_report
 
 __all__ = [
     "HouseSpec", "Layout", "Floor", "Rect", "CostRow",
@@ -33,4 +35,6 @@ __all__ = [
     "draw_standard_dxf", "render_sheet_pngs", "export_report", "build_report_html",
     "NhaHT", "TangHT", "PhongHT", "dung_hien_trang", "cau_hoi_hien_trang",
     "xep_hanh_lang_giua", "LUU_Y_HT",
+    "PhuongAn", "de_xuat_cai_tao", "do_dai_vach_trong_m", "hoan_von",
+    "build_cai_tao_html", "export_cai_tao_report",
 ]

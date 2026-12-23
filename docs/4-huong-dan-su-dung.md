@@ -141,6 +141,22 @@ Hai tool `design_house_plan` và `design_house_cost` dựng nhanh một phương
   (mới ước lượng từ ảnh) được đưa vào `can_hoi` để đo lại — **không tự chế số đo**. Xuất DXF + PNG từng tầng + ảnh tổng +
   bộ A3 (mặt bằng/mặt cắt/mặt đứng), đóng dấu **HIỆN TRẠNG — SƠ PHÁC, chưa đo đạc chính xác**; không thay hồ sơ hoàn
   công/kiểm định.
+- **Một tool, hai nhánh: thiết kế MỚI và thiết kế LẠI** (`design_nha`):
+  - `che_do='moi'`: đất trống → mặt bằng + bộ A3 + khái toán + tài liệu HTML (như `design_house_report`). Thêm tham
+    số bố trí qua `tuy_chon` (khoảng lùi, hành lang, số thang, …). Có `gia_thue_phong_thang` thì tính thêm **hoàn vốn**
+    (tháng, tính từ khởi công) và **lợi nhuận sau N năm**.
+  - `che_do='cai_tao'`: nhà ĐÃ CÓ (bảng phòng như `design_asbuilt_plan`) → so sánh 3 phương án:
+    **A** giữ nguyên + bổ sung bắt buộc (PCCC, thang thoát hiểm ngoài nếu thiếu lối thoát thứ 2, sửa nhỏ);
+    **B** giữ khung/sàn, phá vách cũ, chia lại phòng khép kín (đo chiều dài vách trên mặt bằng hiện trạng);
+    **C** phá dỡ, xây mới (có thể đổi số tầng). Xếp hạng theo **hoàn vốn nhanh nhất**; kèm "hoàn vốn phần đầu tư thêm so
+    với A" và chỉ ra nếu phương án **lãi nhiều nhất sau N năm** khác phương án hoàn vốn nhanh nhất.
+  - Công thức: doanh thu ròng/tháng R = số phòng × (giá thuê − chi phí vận hành); hoàn vốn = thời gian thi công + vốn /
+    R. Chưa tính lãi vay, tỉ lệ lấp đầy, trượt giá.
+  - **Không suy diễn**: chưa có giá thuê → **không xếp hạng**. Giá thuê có thể nhập theo phương án
+    `{'A':..,'B':..,'C':..}` (phòng B/C có WC riêng thường thuê giá khác). Đơn giá cải tạo, thời gian thi công, PCCC là
+    **THAM KHẢO (tin cậy B)** tới khi bạn nhập (`don_gia_cai_tao`, `thoi_gian_thi_cong_thang`, `pccc_dong_m2`). Tường
+    chịu lực, vị trí thang mới, số WC giữ lại, phép xây lại/số tầng được phép → `can_hoi`. **Kỹ sư kết cấu phải kiểm
+    tra trước khi đục/phá tường.**
 - **Tài liệu phương án đầy đủ** (`design_house_report` → file HTML): một trang tự chứa (mở bằng trình duyệt, in PDF)
   gồm thông tin dự án, **sơ đồ vị trí**, phương án bố trí, bảng diện tích, số phòng từng tầng, **hình mặt bằng + bộ
   bản vẽ chuẩn nhúng sẵn**, khái toán chi phí (tin cậy A/B), mục còn cần xác nhận (`can_hoi`), căn cứ pháp lý và lưu

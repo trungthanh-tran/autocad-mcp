@@ -15,7 +15,7 @@ Phần dưới được sinh tự động từ registry đang chạy bằng `pyt
 
 ## Mục lục theo ngành
 
-Có **279 chức năng chính**, gồm **247 chức năng nền tảng** và chức năng mở rộng. Tên chuẩn mới dùng tiếng Anh; các tên cũ vẫn được MCP hỗ trợ tương thích nhưng không liệt kê trong tài liệu enduser. Các chức năng được xếp theo ngành; chức năng dùng chung nằm ở nhóm đầu. Bấm vào tên để đi đến phần hướng dẫn tương ứng.
+Có **280 chức năng chính**, gồm **247 chức năng nền tảng** và chức năng mở rộng. Tên chuẩn mới dùng tiếng Anh; các tên cũ vẫn được MCP hỗ trợ tương thích nhưng không liệt kê trong tài liệu enduser. Các chức năng được xếp theo ngành; chức năng dùng chung nằm ở nhóm đầu. Bấm vào tên để đi đến phần hướng dẫn tương ứng.
 
 ### Dùng chung
 _Các chức năng có thể dùng cho hầu hết bản vẽ và ngành kỹ thuật._
@@ -316,6 +316,7 @@ _Các chức năng riêng của project cadtroly như tiêu chuẩn, QA và kh�
 - [`design_house_cost`](#design_house_cost) — mở rộng cadtroly: dùng để ước tính chi phí xây dựng nhà cho thuê trong bản vẽ CAD.
 - [`design_house_plan`](#design_house_plan) — mở rộng cadtroly: dùng để sơ phác mặt bằng nhà cho thuê ra DXF trong bản vẽ CAD.
 - [`design_house_report`](#design_house_report) — mở rộng cadtroly: dùng để lập tài liệu phương án nhà cho thuê (HTML) trong bản vẽ CAD.
+- [`design_nha`](#design_nha) — mở rộng cadtroly: dùng để thiết kế nhà cho thuê: mới, hoặc cải tạo nhà đã có theo hoàn vốn nhanh nhất trong bản vẽ CAD.
 - [`drawing_apply_discipline_standard`](#drawing_apply_discipline_standard) — mở rộng cadtroly: dùng để áp dụng tiêu chuẩn bộ môn cho bản vẽ trong bản vẽ CAD.
 - [`drawing_entities`](#drawing_entities) — mở rộng cadtroly: dùng để đọc các đối tượng trong bản vẽ trong bản vẽ CAD.
 - [`drawing_read`](#drawing_read) — mở rộng cadtroly: dùng để đọc bản vẽ trong bản vẽ CAD.
@@ -2674,6 +2675,15 @@ Các chức năng riêng của project cadtroly như tiêu chuẩn, QA và khố
 - **Ví dụ gõ vào LLM:**
 
   > Lập tài liệu phương án đầy đủ cho nhà cho thuê đất 6×16 m, 5 tầng: mặt bằng, mặt cắt, mặt đứng, diện tích, số phòng và khái toán chi phí, xuất file HTML để tôi trình thẩm định.
+
+#### design_nha
+
+- **Nhóm:** mở rộng cadtroly
+- **Làm gì:** Thực hiện thao tác thiết kế nhà cho thuê: mới, hoặc cải tạo nhà đã có theo hoàn vốn nhanh nhất trong bản vẽ CAD.
+- **Dùng khi nào:** Khi cần chức năng mở rộng của cadtroly.
+- **Ví dụ gõ vào LLM:**
+
+  > Nhà trọ 3 tầng hiện có 15 phòng, giá thuê 3,5 triệu/phòng. So sánh giữ nguyên + bổ sung PCCC, chia lại phòng khép kín, hay phá đi xây mới — phương án nào hoàn vốn nhanh nhất?
 
 #### drawing_apply_discipline_standard
 

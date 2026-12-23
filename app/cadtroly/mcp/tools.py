@@ -4,6 +4,8 @@
   takeoff_propose/decide/compute/export/run   luồng A bóc khối lượng ra Excel có truy vết
   takeoff_earthwork / takeoff_rebar    cầu đường: đào đắp từ trắc ngang, thống kê thép từ ghi chú
   design_house_plan / design_house_cost  nhà cho thuê: sơ phác mặt bằng ra DXF + ước tính chi phí sơ bộ
+  design_asbuilt_plan                  dựng mặt bằng hiện trạng nhà đã có từ ảnh + số đo
+  design_nha(che_do='moi'|'cai_tao')   thiết kế mới / thiết kế lại (so phương án A/B/C theo hoàn vốn)
   approval_execute                     chạy thao tác phá huỷ đã được người dùng đồng ý (approval.py)
   check_rulesets / check_run           luồng D kiểm tra theo bộ quy tắc
   knowledge_*                          kho tri thức, skill
@@ -29,16 +31,20 @@ from ..design import (
     compute_layout,
     draw_dxf,
     draw_standard_dxf,
+    de_xuat_cai_tao,
     dung_hien_trang,
     estimate_cost,
+    export_cai_tao_report,
     export_cost,
     export_report,
+    hoan_von,
     layout_questions,
     render_floor_pngs,
     render_overview_png,
     render_sheet_pngs,
 )
 from ..design.house import LUU_Y as LUU_Y_DESIGN, HouseSpec
+from ..design.rates import THOI_GIAN_THI_CONG_THANG
 from ..takeoff.calc import compute, stats, takeoff_questions
 from ..takeoff.civil import earthwork, rebar, rebar_by_diameter, rebar_questions
 from ..takeoff.excel import export_earthwork, export_excel, export_rebar
@@ -54,7 +60,7 @@ CADTROLY_TOOL_NAMES = frozenset({
     "drawing_read", "drawing_entities",
     "takeoff_propose", "takeoff_decide", "takeoff_compute", "takeoff_export", "takeoff_run",
     "takeoff_earthwork", "takeoff_rebar",
-    "design_house_plan", "design_house_cost", "design_house_report", "design_asbuilt_plan",
+    "design_house_plan", "design_house_cost", "design_house_report", "design_asbuilt_plan", "design_nha",
     "check_rulesets", "check_run",
     "knowledge_industries", "knowledge_standards", "knowledge_standard_add", "knowledge_standard_delete",
     "knowledge_status", "knowledge_rules_export", "knowledge_rules_import", "knowledge_skills", "knowledge_skill_toggle", "knowledge_skill_add",
@@ -69,6 +75,34 @@ def _ctx(ctx: Context) -> dict:
     if not lc or "kho" not in lc:
         raise ToolError("Server chưa sẵn sàng (lifespan).")
     return lc
+
+
+def _hien_trang(tang, cao_tang_m: float, tuong_day_m: float, ten_nha: str):
+    """Bảng phòng (schema design_asbuilt_plan) → (NhaHT, Layout hiện trạng)."""
+    try:
+        tangs = [TangHT(t.get("ten", f"Tầng {i + 1}"),
+                        [PhongHT(p["ten"], float(p["x"]), float(p["y"]), float(p["rong"]), float(p["sau"]),
+                                 p.get("loai", "phong"), bool(p.get("cua", False)),
+                                 bool(p.get("chac_chan", True))) for p in t.get("phong", [])])
+                 for i, t in enumerate(tang or [])]
+        nha = NhaHT(tang=tangs, cao_tang_m=cao_tang_m, tuong_day_m=tuong_day_m, ten=ten_nha)
+        return nha, dung_hien_trang(nha)
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+        raise ToolError(f"Bảng phòng chưa hợp lệ: {exc}") from exc
+
+
+# Tham số HouseSpec nhận qua tuy_chon ở chế độ 'moi' (ngoài các tham số chính của design_nha).
+_TUY_CHON_MOI = frozenset({
+    "lui_truoc_m", "lui_sau_m", "lui_trai_m", "lui_phai_m", "xac_nhan_khoang_lui",
+    "rong_hanh_lang_m", "rong_ve_thang_m", "so_thang_thoat_nan",
+    "dien_tich_phong_ky_thuat_pccc_m2", "xac_nhan_pccc", "rong_phong_m",
+    "tuong_day_m", "cao_tang_m", "de_xe_tang_1",
+})
+# Tham số de_xuat_cai_tao nhận qua tuy_chon ở chế độ 'cai_tao'.
+_TUY_CHON_CAI_TAO = frozenset({
+    "so_wc_giu_lai", "xac_nhan_tuong_ngan", "hien_trang_co_2_loi_thoat",
+    "rong_hanh_lang_m", "de_xe_tang_1",
+})
 
 
 def register(mcp: FastMCP) -> None:
@@ -544,16 +578,8 @@ def register(mcp: FastMCP) -> None:
         Bản vẽ đóng dấu HIỆN TRẠNG — SƠ PHÁC, chưa đo đạc chính xác; không thay hồ sơ hoàn công/kiểm định."""
         lc = _ctx(ctx)
         st, kho, cfg = lc["state"], lc["kho"], lc["cfg"]
-        try:
-            tangs = [TangHT(t.get("ten", f"Tầng {i + 1}"),
-                            [PhongHT(p["ten"], float(p["x"]), float(p["y"]), float(p["rong"]), float(p["sau"]),
-                                     p.get("loai", "phong"), bool(p.get("cua", False)),
-                                     bool(p.get("chac_chan", True))) for p in t.get("phong", [])])
-                     for i, t in enumerate(tang or [])]
-            nha = NhaHT(tang=tangs, cao_tang_m=cao_tang_m, tuong_day_m=tuong_day_m, ten=ten_nha)
-            layout = dung_hien_trang(nha)
-        except (KeyError, ValueError, TypeError) as exc:
-            raise ToolError(f"Bảng phòng chưa hợp lệ: {exc}") from exc
+        nha, layout = _hien_trang(tang, cao_tang_m, tuong_day_m, ten_nha)
+        tangs = nha.tang
 
         out_p = Path(out) if out else cfg.kho / "out" / "nha-hien-trang"
         out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -578,7 +604,172 @@ def register(mcp: FastMCP) -> None:
             "ban_ve_chuan": bv,
             "dien_tich": layout.dien_tich,
             "goi_y": "Đây là HIỆN TRẠNG sơ phác. Phòng trong can_hoi cần đo thực rồi gọi lại với kích thước đúng. "
-                     "Mở DXF/PNG để xem.",
+                     "Mở DXF/PNG để xem. Muốn so sánh phương án cải tạo theo chi phí/hoàn vốn → design_nha(che_do='cai_tao').",
+        }
+
+    @mcp.tool(tags={"design"})
+    async def design_nha(
+        che_do: Annotated[str, "'moi' = thiết kế MỚI trên đất trống | 'cai_tao' = thiết kế LẠI nhà đã có, "
+                               "so sánh phương án A/B/C theo hoàn vốn"],
+        rong_lo_m: Annotated[float | None, "moi: bề rộng thửa (m). cai_tao: thửa cho phương án C "
+                                           "(bỏ trống = theo khung nhà hiện trạng)"] = None,
+        sau_lo_m: Annotated[float | None, "moi: chiều sâu thửa (m). cai_tao: như trên"] = None,
+        so_tang: Annotated[int | None, "moi: số tầng nổi. cai_tao: số tầng XÂY MỚI cho phương án C "
+                                       "(bỏ trống = bằng hiện trạng, có hỏi lại)"] = None,
+        tang: Annotated[list | None, "cai_tao: bảng phòng hiện trạng — cùng schema với design_asbuilt_plan"] = None,
+        gia_thue_phong_thang: Annotated[float | dict | None, "Giá thuê 1 phòng/tháng (đồng). cai_tao có thể nhập "
+                                                             "theo phương án {'A':..,'B':..,'C':..}. "
+                                                             "Bỏ trống = không tính hoàn vốn, hỏi lại"] = None,
+        chi_phi_van_hanh_phong_thang: Annotated[float | None, "Chi phí vận hành/phòng/tháng (đồng)"] = None,
+        so_nam_so_sanh: Annotated[int, "Số năm để so lợi nhuận"] = 10,
+        phuong_an: Annotated[str, "cai_tao: phương án cần so — tổ hợp của A (giữ nguyên + bổ sung bắt buộc), "
+                                  "B (chia lại phòng trong khung cũ), C (phá dỡ, xây mới)"] = "ABC",
+        don_gia_cai_tao: Annotated[dict | None, "cai_tao: đơn giá người dùng nhập, khoá như pha_do_vach_m2, "
+                                                "xay_vach_m2, wc_tron_goi, dien_nuoc_m2, hoan_thien_m2, sua_nho_m2, "
+                                                "thang_ngoai_moi_tang, pha_do_toan_bo_m2 (đồng)"] = None,
+        thoi_gian_thi_cong_thang: Annotated[float | dict | None, "Thời gian thi công (tháng). moi: một số; "
+                                                                 "cai_tao: {'A':..,'B':..,'C':..}"] = None,
+        dien_tich_thang_may_m2: float | None = None,
+        loai_phong: Annotated[str, "phong_tro | can_ho"] = "phong_tro",
+        muc_hoan_thien: Annotated[str, "pho_thong | trung_binh | kha | cao_cap"] = "trung_binh",
+        suat_dau_tu_dong_m2: float | None = None,
+        don_gia_thang_may_dong: float | None = None,
+        pccc_dong_m2: float | None = None,
+        tuy_chon: Annotated[dict | None, "Tham số thêm. moi: lui_truoc_m, lui_sau_m, lui_trai_m, lui_phai_m, "
+                                         "xac_nhan_khoang_lui, rong_hanh_lang_m, rong_ve_thang_m, so_thang_thoat_nan, "
+                                         "dien_tich_phong_ky_thuat_pccc_m2, xac_nhan_pccc, rong_phong_m, tuong_day_m, "
+                                         "cao_tang_m, de_xe_tang_1. cai_tao: so_wc_giu_lai, xac_nhan_tuong_ngan, "
+                                         "hien_trang_co_2_loi_thoat, rong_hanh_lang_m, de_xe_tang_1"] = None,
+        cao_tang_m: Annotated[float, "cai_tao: chiều cao tầng hiện trạng (m)"] = 3.3,
+        tuong_day_m: Annotated[float, "cai_tao: bề dày tường hiện trạng (m)"] = 0.2,
+        out: Annotated[str | None, "File .html tài liệu; bỏ trống = kho/out/design-nha-<che_do>.html"] = None,
+        ctx: Context = None,
+    ) -> dict:
+        """THIẾT KẾ NHÀ CHO THUÊ — một tool, hai chế độ.
+
+        che_do='moi': thiết kế mới trên đất trống → mặt bằng + bộ bản vẽ A3 + khái toán + tài liệu HTML; có giá
+        thuê thì tính thêm hoàn vốn (tháng, tính từ khởi công) và lợi nhuận sau N năm.
+        che_do='cai_tao': nhà ĐÃ CÓ (bảng phòng hiện trạng) → so sánh A giữ nguyên + bổ sung bắt buộc (PCCC, lối
+        thoát), B chia lại phòng trong khung cũ, C phá dỡ xây mới; xếp hạng theo HOÀN VỐN NHANH NHẤT, nêu cả
+        phương án lãi nhiều nhất nếu khác. Tài liệu HTML so sánh + DXF từng phương án.
+        Không suy diễn: thiếu giá thuê → không xếp hạng; đơn giá THAM KHẢO (tin cậy B) tới khi người dùng nhập;
+        tường chịu lực, vị trí thang, phép xây lại… → can_hoi. Toàn bộ là SƠ PHÁC, phải do KTS/kỹ sư có chứng
+        chỉ triển khai, thẩm duyệt PCCC theo QCVN 06:2022/BXD, kỹ sư kết cấu kiểm tra trước khi đục/phá tường."""
+        lc = _ctx(ctx)
+        st, kho, cfg = lc["state"], lc["kho"], lc["cfg"]
+        tuy_chon = dict(tuy_chon or {})
+        if che_do not in ("moi", "cai_tao"):
+            raise ToolError("che_do phải là 'moi' (thiết kế mới) hoặc 'cai_tao' (thiết kế lại nhà đã có).")
+        hop_le = _TUY_CHON_MOI if che_do == "moi" else _TUY_CHON_CAI_TAO
+        sai = sorted(set(tuy_chon) - hop_le)
+        if sai:
+            raise ToolError(f"tuy_chon không nhận {sai} ở chế độ '{che_do}'. Nhận: {sorted(hop_le)}.")
+        out_p = Path(out) if out else cfg.kho / "out" / f"design-nha-{che_do}.html"
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+
+        if che_do == "moi":
+            if not (rong_lo_m and sau_lo_m and so_tang):
+                raise ToolError("Chế độ 'moi' cần rong_lo_m, sau_lo_m, so_tang.")
+            if isinstance(gia_thue_phong_thang, dict) or isinstance(thoi_gian_thi_cong_thang, dict):
+                raise ToolError("Chế độ 'moi' nhận gia_thue_phong_thang và thoi_gian_thi_cong_thang là MỘT số.")
+            g = {k: tuy_chon.get(k, d) for k, d in (
+                ("lui_truoc_m", 0.0), ("lui_sau_m", 0.0), ("lui_trai_m", 0.0), ("lui_phai_m", 0.0),
+                ("xac_nhan_khoang_lui", False), ("rong_hanh_lang_m", 1.2), ("rong_ve_thang_m", 1.0),
+                ("so_thang_thoat_nan", 1), ("dien_tich_phong_ky_thuat_pccc_m2", 0.0), ("xac_nhan_pccc", False),
+                ("rong_phong_m", 0.0), ("tuong_day_m", 0.2), ("cao_tang_m", 3.3), ("de_xe_tang_1", True))}
+            spec = _build_spec(rong_lo_m, sau_lo_m, so_tang, dien_tich_thang_may_m2, loai_phong,
+                               g["lui_truoc_m"], g["lui_sau_m"], g["lui_trai_m"], g["lui_phai_m"],
+                               g["xac_nhan_khoang_lui"], g["rong_hanh_lang_m"], g["rong_ve_thang_m"],
+                               g["so_thang_thoat_nan"], g["dien_tich_phong_ky_thuat_pccc_m2"], g["xac_nhan_pccc"],
+                               g["rong_phong_m"], g["tuong_day_m"], g["cao_tang_m"], g["de_xe_tang_1"])
+            try:
+                layout = compute_layout(spec, tat_ca_tang=True)
+                res = estimate_cost(layout, muc_hoan_thien=muc_hoan_thien, suat_dau_tu_dong_m2=suat_dau_tu_dong_m2,
+                                    don_gia_thang_may_dong=don_gia_thang_may_dong, pccc_dong_m2=pccc_dong_m2)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from exc
+            hoi = layout_questions(spec, layout) + res["can_hoi"]
+            html_path, anh = export_report(layout, res, out_p, can_hoi_layout=layout_questions(spec, layout))
+            dxf_path, bv = draw_standard_dxf(layout, out_p.with_suffix(".dxf"))
+            st.designs[st.key(out_p.with_suffix(".dxf"))] = layout
+            so_phong = int(layout.dien_tich.get("tong_so_phong", 0))
+            t = float(thoi_gian_thi_cong_thang) if thoi_gian_thi_cong_thang is not None \
+                else THOI_GIAN_THI_CONG_THANG["C"]
+            hv = hoan_von(res["tong_cong_dong"], so_phong, gia_thue_phong_thang,
+                          chi_phi_van_hanh_phong_thang, t, so_nam_so_sanh)
+            if gia_thue_phong_thang is None:
+                hoi.append({"ma": "gia_thue", "cau_hoi": "Giá thuê 1 phòng/tháng (đồng) là bao nhiêu? Cần để tính "
+                            "hoàn vốn. Có thể thêm chi phí vận hành/phòng/tháng.",
+                            "tham_so": "gia_thue_phong_thang, chi_phi_van_hanh_phong_thang"})
+            elif thoi_gian_thi_cong_thang is None:
+                hoi.append({"ma": "thoi_gian_thi_cong", "cau_hoi": f"Hoàn vốn đang tính với thời gian thi công "
+                            f"THAM KHẢO {t:g} tháng. Thời gian thực tế theo nhà thầu là bao nhiêu tháng?",
+                            "tham_so": "thoi_gian_thi_cong_thang"})
+            kho.log("design", "nha_moi", tong=res["tong_cong_dong"], phong=so_phong, out=html_path, can_hoi=len(hoi))
+            return {
+                "che_do": "moi",
+                "can_hoi": hoi,
+                "huong_dan": _ASK if hoi else "",
+                "luu_y": LUU_Y_DESIGN,
+                "tai_lieu_html": html_path,
+                "ban_ve_dxf": dxf_path,
+                "ban_ve_chuan": bv,
+                "anh": anh,
+                "dien_tich": layout.dien_tich,
+                "tong_dau_tu_dong": res["tong_cong_dong"],
+                "so_phong": so_phong,
+                "thi_cong_thang": t,
+                "thi_cong_tin_cay": "A" if thoi_gian_thi_cong_thang is not None else "B",
+                "doanh_thu_rong_thang_dong": hv["doanh_thu_rong_thang"],
+                "hoan_von_thang": hv["hoan_von_thang"],
+                f"loi_nhuan_{so_nam_so_sanh}_nam_dong": hv["loi_nhuan"],
+                "goi_y": "Hoàn vốn = thời gian thi công + vốn đầu tư / doanh thu ròng tháng (chưa tính lãi vay, "
+                         "tỉ lệ lấp đầy, trượt giá). Nhập đơn giá thực để tin cậy A.",
+            }
+
+        # ------------------------------------------------------------ cai_tao
+        if not tang:
+            raise ToolError("Chế độ 'cai_tao' cần tang = bảng phòng hiện trạng (schema như design_asbuilt_plan).")
+        if isinstance(thoi_gian_thi_cong_thang, (int, float)):
+            raise ToolError("Chế độ 'cai_tao' nhận thoi_gian_thi_cong_thang theo phương án {'A':..,'B':..,'C':..}.")
+        nha, ht = _hien_trang(tang, cao_tang_m, tuong_day_m, "NHÀ HIỆN TRẠNG")
+        try:
+            kq = de_xuat_cai_tao(
+                ht, gia_thue_phong_thang=gia_thue_phong_thang,
+                chi_phi_van_hanh_phong_thang=chi_phi_van_hanh_phong_thang, so_nam_so_sanh=so_nam_so_sanh,
+                phuong_an=phuong_an, don_gia_cai_tao=don_gia_cai_tao,
+                thoi_gian_thi_cong_thang=thoi_gian_thi_cong_thang, pccc_dong_m2=pccc_dong_m2,
+                loai_phong=loai_phong, so_tang_moi=so_tang, rong_lo_m=rong_lo_m, sau_lo_m=sau_lo_m,
+                dien_tich_thang_may_m2=dien_tich_thang_may_m2, suat_dau_tu_dong_m2=suat_dau_tu_dong_m2,
+                muc_hoan_thien=muc_hoan_thien, don_gia_thang_may_dong=don_gia_thang_may_dong, **tuy_chon)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        html_path, anh = export_cai_tao_report(ht, kq, out_p)
+        dxf = {"HT": str(draw_dxf(ht, out_p.with_name(out_p.stem + "-hien-trang.dxf")))}
+        for p in kq["phuong_an"]:
+            if p.ma != "A":                       # A giữ nguyên mặt bằng hiện trạng
+                pth = out_p.with_name(f"{out_p.stem}-phuong-an-{p.ma}.dxf")
+                dxf[p.ma] = str(draw_dxf(p.layout, pth))
+                st.designs[st.key(pth)] = p.layout
+        hoi = cau_hoi_hien_trang(nha) + kq["can_hoi"]
+        kho.log("design", "nha_cai_tao", phuong_an=[p.ma for p in kq["phuong_an"]],
+                khuyen_nghi=kq["khuyen_nghi"], out=html_path, can_hoi=len(hoi))
+        return {
+            "che_do": "cai_tao",
+            "can_hoi": hoi,
+            "huong_dan": _ASK if hoi else "",
+            "luu_y": LUU_Y_HT,
+            "tai_lieu_html": html_path,
+            "ban_ve_dxf": dxf,
+            "anh": anh,
+            "hien_trang": {"dien_tich": ht.dien_tich},
+            "phuong_an": [p.to_dict() for p in kq["phuong_an"]],
+            "bo_qua": kq["bo_qua"],
+            "khuyen_nghi": kq["khuyen_nghi"],
+            "ly_do": kq["ly_do"],
+            "ghi_chu": kq["ghi_chu"],
+            "goi_y": "Hoàn vốn nhanh nhất chưa chắc lãi nhiều nhất — xem cột lợi nhuận và 'hoàn vốn phần tăng thêm "
+                     "so với A'. Nhập giá thuê theo phương án và đơn giá thực để kết quả tin cậy A.",
         }
 
     # ----------------------------------------------------------------- check

@@ -45,6 +45,38 @@ HE_SO_QUY_DOI = {
     "san_thuong": 0.50,  # sân thượng (nếu có) so với sàn kín
 }
 
+# ----------------------------------------------------------------------------- CẢI TẠO
+# Đơn giá CẢI TẠO nhà hiện trạng, đồng — THAM KHẢO thị trường (tin cậy "B"), KHÔNG phải định mức.
+# Dùng để so sánh phương án sơ bộ; thay bằng báo giá nhà thầu để ra số đáng tin ("A").
+CAI_TAO_DONG: dict[str, int] = {
+    "pha_do_vach_m2": 200_000,          # phá dỡ tường/vách ngăn gạch + vận chuyển phế thải, /m² tường
+    "xay_vach_m2": 550_000,             # xây tường gạch 110 + trát 2 mặt + sơn bả, /m² tường
+    "wc_tron_goi": 25_000_000,          # 1 WC mới: chống thấm, ốp lát, thiết bị cơ bản, cấp thoát nước
+    "dien_nuoc_m2": 300_000,            # đi lại điện nước, /m² sàn cải tạo
+    "hoan_thien_m2": 250_000,           # sơn bả, sửa sàn/trần, /m² sàn cải tạo (chia lại phòng)
+    "sua_nho_m2": 100_000,              # sửa chữa nhẹ, sơn lại, /m² sàn (giữ nguyên bố trí)
+    "thang_ngoai_moi_tang": 35_000_000,  # thang sắt thoát hiểm ngoài nhà, /tầng phục vụ
+    "pha_do_toan_bo_m2": 400_000,       # phá dỡ toàn bộ nhà + vận chuyển, /m² sàn hiện trạng
+}
+CAI_TAO_TEN = {
+    "pha_do_vach_m2": "Phá dỡ vách ngăn cũ",
+    "xay_vach_m2": "Xây vách ngăn mới",
+    "wc_tron_goi": "WC mới (trọn gói)",
+    "dien_nuoc_m2": "Điện nước cải tạo",
+    "hoan_thien_m2": "Hoàn thiện (sơn bả, sàn, trần)",
+    "sua_nho_m2": "Sửa chữa nhẹ, sơn lại",
+    "thang_ngoai_moi_tang": "Thang thoát hiểm ngoài nhà",
+    "pha_do_toan_bo_m2": "Phá dỡ toàn bộ nhà",
+}
+# Thời gian thi công (tháng) — không thu được tiền thuê trong thời gian này. THAM KHẢO.
+THOI_GIAN_THI_CONG_THANG = {"A": 0.5, "B": 3.0, "C": 8.0}
+
+GHI_CHU_CAI_TAO = (
+    "Đơn giá cải tạo và thời gian thi công là THAM KHẢO thị trường, không phải định mức. "
+    "Tường nào là tường chịu lực, có đục sàn/di dời thang được hay không phải do kỹ sư kết cấu "
+    "khảo sát hiện trường. Xây mới cần xin phép xây dựng lại theo quy hoạch hiện hành."
+)
+
 GHI_CHU_THAM_KHAO = (
     "Số liệu suất đầu tư/đơn giá là THAM KHẢO thị trường, không phải định mức chính thức. "
     "Hãy nhập đơn giá thực tế của bạn (hoặc báo giá nhà thầu) để kết quả chính xác. "
