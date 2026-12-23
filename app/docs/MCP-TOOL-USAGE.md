@@ -4,8 +4,8 @@ Tài liệu này mô tả **từng tool đang đăng ký trong project cadtroly*
 
 ## Tổng quan
 
-- Registered tools: **285**
-- Enabled với `TOOL_PROFILE=full`, `TOOL_PACKS=all`: **280**
+- Registered tools: **290**
+- Enabled với `TOOL_PROFILE=full`, `TOOL_PACKS=all`: **285**
 - Hidden/giới hạn backend: **5**
 - Resources: **9**; prompt templates: **5**
 - Tool upstream trong `tool-inventory.json`: **247**; phần còn lại là extension và alias tương thích của project.
@@ -1742,6 +1742,357 @@ passes the `gdt` critique focus.
   "y": 1.0,
   "size": 5.0,
   "layer": null
+}
+```
+
+**Lưu ý:** Có thể thay đổi bản vẽ hoặc trạng thái; nên chụp/đọc bản vẽ trước và lưu ra file đích riêng.
+
+### `design_asbuilt_plan`
+
+**Nhóm:** `cadtroly`
+**Làm gì:** DỰNG MẶT BẰNG HIỆN TRẠNG (as-built) của nhà ĐÃ CÓ, từ bảng phòng + số đo (không phải thiết kế mới).
+
+Ghép các phòng (toạ độ, kích thước do người dùng đo + AI ước lượng từ ảnh) thành mặt bằng từng tầng,
+xuất DXF + PNG từng tầng + ảnh tổng + (tuỳ chọn) bộ A3 mặt bằng/mặt cắt/mặt đứng. Phòng nào kích thước
+mới ước lượng từ ảnh (chac_chan=false) → đưa vào can_hoi để người dùng đo xác nhận; KHÔNG tự chế số đo.
+Bản vẽ đóng dấu HIỆN TRẠNG — SƠ PHÁC, chưa đo đạc chính xác; không thay hồ sơ hoàn công/kiểm định.
+
+**Dùng khi nào:** Khi cần dùng chức năng `design_asbuilt_plan` trong quy trình CAD.
+
+**Tham số**
+
+| Tên | Kiểu | Bắt buộc | Mặc định | Ý nghĩa |
+|---|---|---:|---|---|
+| `tang` | `array` | có | `—` | Các tầng của nhà ĐÃ CÓ, mỗi tầng = {'ten': 'Tầng 1', 'phong': [ {'ten','x','y','rong','sau', 'loai'?('phong'|'wc'|'hanh_lang'|'thang'|'thang_may'|'de_xe'|'pccc'), 'cua'?(bool), 'chac_chan'?(bool: false = kích thước mới ước lượng từ ảnh, chưa chắc) } ]}. Toạ độ x,y,rộng,sâu tính bằng mét, gốc góc trước-trái mỗi tầng. |
+| `out` | `string` | không | `` | Thư mục/đường dẫn xuất (tiền tố). Bỏ trống = kho/out/nha-hien-trang |
+| `cao_tang_m` | `number` | không | `3.3` | Chiều cao tầng (m) |
+| `tuong_day_m` | `number` | không | `0.2` | Bề dày tường (m) |
+| `ten_nha` | `string` | không | `NHÀ HIỆN TRẠNG` | Tên nhà/ghi chú |
+| `ban_ve_chuan` | `boolean` | không | `True` | Xuất kèm bộ bản vẽ chuẩn A3 (mặt bằng + mặt cắt + mặt đứng) |
+| `ty_le` | `any` | không | `None` | Tỉ lệ bộ A3 (100 = 1:100); bỏ trống = tự chọn vừa khổ |
+
+**Ví dụ gọi**
+
+```json
+{
+  "tang": [],
+  "out": "",
+  "cao_tang_m": 3.3,
+  "tuong_day_m": 0.2,
+  "ten_nha": "NHÀ HIỆN TRẠNG",
+  "ban_ve_chuan": true,
+  "ty_le": null
+}
+```
+
+**Lưu ý:** Có thể thay đổi bản vẽ hoặc trạng thái; nên chụp/đọc bản vẽ trước và lưu ra file đích riêng.
+
+### `design_house_cost`
+
+**Nhóm:** `cadtroly`
+**Làm gì:** Ước tính chi phí xây dựng SƠ BỘ theo suất đầu tư (đồng/m² sàn) từ bố trí nhà cho thuê.
+
+Dùng lại bố trí qua plan=<DXF> hoặc nhập kích thước. Số liệu lấy từ bảng THAM KHẢO → tin cậy B, có ghi nguồn;
+người dùng nhập đơn giá của mình → tin cậy A. Thiếu đơn giá thực tế → trả can_hoi (không bịa định mức).
+Dự toán chính thức lập theo NĐ 206/2026/NĐ-CP và định mức TT 38/2026/TT-BXD.
+
+**Dùng khi nào:** Khi cần dùng chức năng `design_house_cost` trong quy trình CAD.
+
+**Tham số**
+
+| Tên | Kiểu | Bắt buộc | Mặc định | Ý nghĩa |
+|---|---|---:|---|---|
+| `plan` | `any` | không | `None` | Đường dẫn DXF đã tạo bởi design_house_plan để dùng lại bố trí; bỏ trống thì nhập kích thước bên dưới |
+| `out` | `any` | không | `None` | File .xlsx để xuất bảng chi phí; bỏ trống = không xuất, chỉ trả số liệu |
+| `rong_lo_m` | `any` | không | `None` | — |
+| `sau_lo_m` | `any` | không | `None` | — |
+| `so_tang` | `any` | không | `None` | — |
+| `dien_tich_thang_may_m2` | `any` | không | `None` | — |
+| `loai_phong` | `string` | không | `phong_tro` | — |
+| `lui_truoc_m` | `number` | không | `0.0` | — |
+| `lui_sau_m` | `number` | không | `0.0` | — |
+| `lui_trai_m` | `number` | không | `0.0` | — |
+| `lui_phai_m` | `number` | không | `0.0` | — |
+| `de_xe_tang_1` | `boolean` | không | `True` | — |
+| `muc_hoan_thien` | `string` | không | `trung_binh` | pho_thong | trung_binh | kha | cao_cap (dùng suất đầu tư THAM KHẢO) |
+| `suat_dau_tu_dong_m2` | `any` | không | `None` | Đơn giá xây dựng người dùng nhập (đồng/m² sàn); có thì ưu tiên |
+| `co_thang_may` | `any` | không | `None` | Có thang máy không; bỏ trống = theo bố trí (có hố thang) |
+| `don_gia_thang_may_dong` | `any` | không | `None` | Báo giá thang máy trọn gói (đồng); có thì ưu tiên |
+| `tinh_pccc` | `boolean` | không | `True` | Tính chi phí hệ thống PCCC |
+| `pccc_dong_m2` | `any` | không | `None` | Đơn giá PCCC người dùng nhập (đồng/m² sàn) |
+| `he_so_mong` | `any` | không | `None` | Hệ số quy đổi móng theo footprint; bỏ trống = tham khảo 0.3 |
+| `he_so_mai` | `any` | không | `None` | Hệ số quy đổi mái/tum; bỏ trống = tham khảo 0.3 |
+| `chi_phi_khac` | `any` | không | `None` | Chi phí khác người dùng thêm {'tên': số_tiền_đồng} |
+
+**Ví dụ gọi**
+
+```json
+{
+  "plan": null,
+  "out": null,
+  "rong_lo_m": null,
+  "sau_lo_m": null,
+  "so_tang": null,
+  "dien_tich_thang_may_m2": null,
+  "loai_phong": "phong_tro",
+  "lui_truoc_m": 0.0,
+  "lui_sau_m": 0.0,
+  "lui_trai_m": 0.0,
+  "lui_phai_m": 0.0,
+  "de_xe_tang_1": true,
+  "muc_hoan_thien": "trung_binh",
+  "suat_dau_tu_dong_m2": null,
+  "co_thang_may": null,
+  "don_gia_thang_may_dong": null,
+  "tinh_pccc": true,
+  "pccc_dong_m2": null,
+  "he_so_mong": null,
+  "he_so_mai": null,
+  "chi_phi_khac": null
+}
+```
+
+**Lưu ý:** Có thể thay đổi bản vẽ hoặc trạng thái; nên chụp/đọc bản vẽ trước và lưu ra file đích riêng.
+
+### `design_house_plan`
+
+**Nhóm:** `cadtroly`
+**Làm gì:** Sơ phác mặt bằng nhà ở cho thuê từ kích thước đất, số tầng, hố thang máy và yêu cầu thoát nạn/PCCC.
+
+Bố trí lõi thang bộ + thang máy + hành lang, phòng/căn hộ hai bên (lô hẹp → một dãy), mỗi phòng có WC;
+tầng 1 có chỗ để xe và phòng kỹ thuật PCCC. Xuất DXF (ezdxf, đơn vị mét) + ảnh PNG từng tầng và ảnh tổng.
+ban_ve_chuan=True → bộ bản vẽ chuẩn A3 có khung tên + tỉ lệ: mặt bằng từng tầng, mặt cắt A–A, mặt đứng.
+Không suy diễn: khoảng lùi, kích thước hố thang máy, yêu cầu PCCC chưa xác nhận → trả can_hoi. Kết quả là
+SƠ PHÁC để nghiên cứu phương án, KHÔNG phải hồ sơ thiết kế — phải do KTS/kỹ sư có chứng chỉ triển khai và
+thẩm duyệt PCCC theo QCVN 06:2022/BXD, tuân thủ quy hoạch địa phương.
+
+**Dùng khi nào:** Khi cần dùng chức năng `design_house_plan` trong quy trình CAD.
+
+**Tham số**
+
+| Tên | Kiểu | Bắt buộc | Mặc định | Ý nghĩa |
+|---|---|---:|---|---|
+| `rong_lo_m` | `number` | có | `—` | Bề rộng thửa đất, mặt tiền (m) |
+| `sau_lo_m` | `number` | có | `—` | Chiều sâu thửa đất (m) |
+| `so_tang` | `integer` | có | `—` | Số tầng nổi |
+| `dien_tich_thang_may_m2` | `any` | không | `None` | Diện tích hố thang máy tối thiểu (m²), vd 2.56 (1.6×1.6) |
+| `loai_phong` | `string` | không | `phong_tro` | phong_tro (phòng trọ khép kín) | can_ho (căn hộ mini) |
+| `out` | `any` | không | `None` | File .dxf; bỏ trống = kho/out/nha-cho-thue.dxf |
+| `lui_truoc_m` | `number` | không | `0.0` | — |
+| `lui_sau_m` | `number` | không | `0.0` | — |
+| `lui_trai_m` | `number` | không | `0.0` | — |
+| `lui_phai_m` | `number` | không | `0.0` | — |
+| `xac_nhan_khoang_lui` | `boolean` | không | `False` | True khi người dùng đã xác nhận khoảng lùi theo quy hoạch |
+| `rong_hanh_lang_m` | `number` | không | `1.2` | Bề rộng hành lang thoát nạn (m) |
+| `rong_ve_thang_m` | `number` | không | `1.0` | Bề rộng một vế thang bộ (m) |
+| `so_thang_thoat_nan` | `integer` | không | `1` | Số thang bộ thoát nạn (1 hoặc 2) |
+| `dien_tich_phong_ky_thuat_pccc_m2` | `number` | không | `0.0` | Diện tích phòng bơm/kỹ thuật PCCC ở tầng 1 (m²), 0=không vẽ |
+| `xac_nhan_pccc` | `boolean` | không | `False` | True khi người dùng đã xác nhận thông số thoát nạn/PCCC theo QCVN 06:2022 |
+| `rong_phong_m` | `number` | không | `0.0` | Bề rộng mỗi phòng dọc hành lang (m); 0 = tự theo loại phòng |
+| `tuong_day_m` | `number` | không | `0.2` | — |
+| `cao_tang_m` | `number` | không | `3.3` | — |
+| `de_xe_tang_1` | `boolean` | không | `True` | Tầng 1 dành khoảng mặt tiền để xe |
+| `ve_tat_ca_tang` | `boolean` | không | `False` | Vẽ riêng từng tầng (1..N); mặc định chỉ tầng 1 + 1 tầng điển hình |
+| `ban_ve_chuan` | `boolean` | không | `False` | Xuất bộ bản vẽ CHUẨN: mỗi tầng + mặt cắt + mặt đứng trong khung A3 có khung tên và tỉ lệ, để chuyên gia thẩm định (tự vẽ mặt bằng tất cả các tầng) |
+| `ty_le` | `any` | không | `None` | Tỉ lệ bản vẽ chuẩn, ví dụ 100 cho 1:100; bỏ trống = tự chọn vừa khổ A3 |
+| `ve_dxf` | `boolean` | không | `True` | Xuất file DXF (False = chỉ trả số liệu bố trí) |
+| `xuat_png` | `boolean` | không | `True` | Xuất kèm ảnh PNG (mỗi tầng + ảnh tổng; bản vẽ chuẩn → ảnh cả bộ) |
+
+**Ví dụ gọi**
+
+```json
+{
+  "rong_lo_m": 1.0,
+  "sau_lo_m": 1.0,
+  "so_tang": 1,
+  "dien_tich_thang_may_m2": null,
+  "loai_phong": "phong_tro",
+  "out": null,
+  "lui_truoc_m": 0.0,
+  "lui_sau_m": 0.0,
+  "lui_trai_m": 0.0,
+  "lui_phai_m": 0.0,
+  "xac_nhan_khoang_lui": false,
+  "rong_hanh_lang_m": 1.2,
+  "rong_ve_thang_m": 1.0,
+  "so_thang_thoat_nan": 1,
+  "dien_tich_phong_ky_thuat_pccc_m2": 0.0,
+  "xac_nhan_pccc": false,
+  "rong_phong_m": 0.0,
+  "tuong_day_m": 0.2,
+  "cao_tang_m": 3.3,
+  "de_xe_tang_1": true,
+  "ve_tat_ca_tang": false,
+  "ban_ve_chuan": false,
+  "ty_le": null,
+  "ve_dxf": true,
+  "xuat_png": true
+}
+```
+
+**Lưu ý:** Có thể thay đổi bản vẽ hoặc trạng thái; nên chụp/đọc bản vẽ trước và lưu ra file đích riêng.
+
+### `design_house_report`
+
+**Nhóm:** `cadtroly`
+**Làm gì:** Lập TÀI LIỆU PHƯƠNG ÁN đầy đủ (một file HTML tự chứa, mở bằng trình duyệt / in PDF).
+
+Gộp: thông tin dự án, phương án bố trí, bảng diện tích, số phòng từng tầng, hình mặt bằng + bộ bản vẽ chuẩn
+(mặt bằng/mặt cắt/mặt đứng, nhúng ảnh), khái toán chi phí (tin cậy A/B), các mục còn cần xác nhận (can_hoi),
+căn cứ pháp lý và lưu ý. Kèm xuất DXF bộ bản vẽ chuẩn bên cạnh. Toàn bộ là SƠ PHÁC — không phải hồ sơ thiết kế;
+đơn giá THAM KHẢO tới khi nhập đơn giá thực; khoảng lùi/PCCC chưa xác nhận → liệt kê trong can_hoi.
+
+**Dùng khi nào:** Khi cần dùng chức năng `design_house_report` trong quy trình CAD.
+
+**Tham số**
+
+| Tên | Kiểu | Bắt buộc | Mặc định | Ý nghĩa |
+|---|---|---:|---|---|
+| `rong_lo_m` | `number` | có | `—` | Bề rộng thửa đất (m) |
+| `sau_lo_m` | `number` | có | `—` | Chiều sâu thửa đất (m) |
+| `so_tang` | `integer` | có | `—` | Số tầng nổi |
+| `dien_tich_thang_may_m2` | `any` | không | `None` | — |
+| `loai_phong` | `string` | không | `phong_tro` | phong_tro | can_ho |
+| `out` | `any` | không | `None` | File .html; bỏ trống = kho/out/phuong-an-nha-cho-thue.html |
+| `lui_truoc_m` | `number` | không | `0.0` | — |
+| `lui_sau_m` | `number` | không | `0.0` | — |
+| `lui_trai_m` | `number` | không | `0.0` | — |
+| `lui_phai_m` | `number` | không | `0.0` | — |
+| `xac_nhan_khoang_lui` | `boolean` | không | `False` | — |
+| `rong_hanh_lang_m` | `number` | không | `1.2` | — |
+| `rong_ve_thang_m` | `number` | không | `1.0` | — |
+| `so_thang_thoat_nan` | `integer` | không | `1` | — |
+| `dien_tich_phong_ky_thuat_pccc_m2` | `number` | không | `0.0` | — |
+| `xac_nhan_pccc` | `boolean` | không | `False` | — |
+| `rong_phong_m` | `number` | không | `0.0` | — |
+| `tuong_day_m` | `number` | không | `0.2` | — |
+| `cao_tang_m` | `number` | không | `3.3` | — |
+| `de_xe_tang_1` | `boolean` | không | `True` | — |
+| `ty_le` | `any` | không | `None` | Tỉ lệ bản vẽ chuẩn (vd 100); bỏ trống = tự chọn vừa A3 |
+| `muc_hoan_thien` | `string` | không | `trung_binh` | pho_thong | trung_binh | kha | cao_cap |
+| `suat_dau_tu_dong_m2` | `any` | không | `None` | — |
+| `don_gia_thang_may_dong` | `any` | không | `None` | — |
+| `pccc_dong_m2` | `any` | không | `None` | — |
+| `he_so_mong` | `any` | không | `None` | — |
+| `he_so_mai` | `any` | không | `None` | — |
+| `chi_phi_khac` | `any` | không | `None` | — |
+| `ten_lo` | `string` | không | `` | Tên lô đất, ví dụ 'LK-1' — có thì vẽ kèm sơ đồ vị trí (hình bối cảnh) |
+| `dien_tich_lo_m2` | `any` | không | `None` | Diện tích lô theo sổ đỏ/trích lục; bỏ trống = rộng×sâu |
+| `duong_tiep_giap` | `any` | không | `None` | Đường giáp theo phía: {'truoc':'đường nhựa','phai':'đường bê tông'} |
+| `lo_lien_ke` | `any` | không | `None` | Lô liền kề theo phía: {'trai':'LK-2','sau':'LK-3'} |
+| `dinh_thua` | `any` | không | `None` | Đỉnh đa giác thửa theo sổ đỏ (mét), [[x,y],...] gốc góc trước-trái, mặt tiền ở dưới, ngược chiều kim đồng hồ — vẽ đúng hình thửa (vd hình thang). Bỏ trống = vẽ chữ nhật mat_tien×sâu |
+| `thang_ngoai_nha` | `string` | không | `` | Vẽ thang thoát hiểm NGOÀI nhà ở phía: 'truoc'/'sau'/'trai'/'phai' (sơ phác vị trí; buồng/bậc/vật liệu do PCCC thẩm duyệt). Bỏ trống = không vẽ |
+
+**Ví dụ gọi**
+
+```json
+{
+  "rong_lo_m": 1.0,
+  "sau_lo_m": 1.0,
+  "so_tang": 1,
+  "dien_tich_thang_may_m2": null,
+  "loai_phong": "phong_tro",
+  "out": null,
+  "lui_truoc_m": 0.0,
+  "lui_sau_m": 0.0,
+  "lui_trai_m": 0.0,
+  "lui_phai_m": 0.0,
+  "xac_nhan_khoang_lui": false,
+  "rong_hanh_lang_m": 1.2,
+  "rong_ve_thang_m": 1.0,
+  "so_thang_thoat_nan": 1,
+  "dien_tich_phong_ky_thuat_pccc_m2": 0.0,
+  "xac_nhan_pccc": false,
+  "rong_phong_m": 0.0,
+  "tuong_day_m": 0.2,
+  "cao_tang_m": 3.3,
+  "de_xe_tang_1": true,
+  "ty_le": null,
+  "muc_hoan_thien": "trung_binh",
+  "suat_dau_tu_dong_m2": null,
+  "don_gia_thang_may_dong": null,
+  "pccc_dong_m2": null,
+  "he_so_mong": null,
+  "he_so_mai": null,
+  "chi_phi_khac": null,
+  "ten_lo": "",
+  "dien_tich_lo_m2": null,
+  "duong_tiep_giap": null,
+  "lo_lien_ke": null,
+  "dinh_thua": null,
+  "thang_ngoai_nha": ""
+}
+```
+
+**Lưu ý:** Có thể thay đổi bản vẽ hoặc trạng thái; nên chụp/đọc bản vẽ trước và lưu ra file đích riêng.
+
+### `design_nha`
+
+**Nhóm:** `cadtroly`
+**Làm gì:** THIẾT KẾ NHÀ CHO THUÊ — một tool, hai chế độ.
+
+che_do='moi': thiết kế mới trên đất trống → mặt bằng + bộ bản vẽ A3 + khái toán + tài liệu HTML; có giá
+thuê thì tính thêm hoàn vốn (tháng, tính từ khởi công) và lợi nhuận sau N năm.
+che_do='cai_tao': nhà ĐÃ CÓ (bảng phòng hiện trạng) → so sánh A giữ nguyên + bổ sung bắt buộc (PCCC, lối
+thoát), B chia lại phòng trong khung cũ, C phá dỡ xây mới; xếp hạng theo HOÀN VỐN NHANH NHẤT, nêu cả
+phương án lãi nhiều nhất nếu khác. Tài liệu HTML so sánh + DXF từng phương án.
+Không suy diễn: thiếu giá thuê → không xếp hạng; đơn giá THAM KHẢO (tin cậy B) tới khi người dùng nhập;
+tường chịu lực, vị trí thang, phép xây lại… → can_hoi. Toàn bộ là SƠ PHÁC, phải do KTS/kỹ sư có chứng
+chỉ triển khai, thẩm duyệt PCCC theo QCVN 06:2022/BXD, kỹ sư kết cấu kiểm tra trước khi đục/phá tường.
+
+**Dùng khi nào:** Khi cần dùng chức năng `design_nha` trong quy trình CAD.
+
+**Tham số**
+
+| Tên | Kiểu | Bắt buộc | Mặc định | Ý nghĩa |
+|---|---|---:|---|---|
+| `che_do` | `string` | có | `—` | 'moi' = thiết kế MỚI trên đất trống | 'cai_tao' = thiết kế LẠI nhà đã có, so sánh phương án A/B/C theo hoàn vốn |
+| `rong_lo_m` | `any` | không | `None` | moi: bề rộng thửa (m). cai_tao: thửa cho phương án C (bỏ trống = theo khung nhà hiện trạng) |
+| `sau_lo_m` | `any` | không | `None` | moi: chiều sâu thửa (m). cai_tao: như trên |
+| `so_tang` | `any` | không | `None` | moi: số tầng nổi. cai_tao: số tầng XÂY MỚI cho phương án C (bỏ trống = bằng hiện trạng, có hỏi lại) |
+| `tang` | `any` | không | `None` | cai_tao: bảng phòng hiện trạng — cùng schema với design_asbuilt_plan |
+| `gia_thue_phong_thang` | `any` | không | `None` | Giá thuê 1 phòng/tháng (đồng). cai_tao có thể nhập theo phương án {'A':..,'B':..,'C':..}. Bỏ trống = không tính hoàn vốn, hỏi lại |
+| `chi_phi_van_hanh_phong_thang` | `any` | không | `None` | Chi phí vận hành/phòng/tháng (đồng) |
+| `so_nam_so_sanh` | `integer` | không | `10` | Số năm để so lợi nhuận |
+| `phuong_an` | `string` | không | `ABC` | cai_tao: phương án cần so — tổ hợp của A (giữ nguyên + bổ sung bắt buộc), B (chia lại phòng trong khung cũ), C (phá dỡ, xây mới) |
+| `don_gia_cai_tao` | `any` | không | `None` | cai_tao: đơn giá người dùng nhập, khoá như pha_do_vach_m2, xay_vach_m2, wc_tron_goi, dien_nuoc_m2, hoan_thien_m2, sua_nho_m2, thang_ngoai_moi_tang, pha_do_toan_bo_m2 (đồng) |
+| `thoi_gian_thi_cong_thang` | `any` | không | `None` | Thời gian thi công (tháng). moi: một số; cai_tao: {'A':..,'B':..,'C':..} |
+| `dien_tich_thang_may_m2` | `any` | không | `None` | — |
+| `loai_phong` | `string` | không | `phong_tro` | phong_tro | can_ho |
+| `muc_hoan_thien` | `string` | không | `trung_binh` | pho_thong | trung_binh | kha | cao_cap |
+| `suat_dau_tu_dong_m2` | `any` | không | `None` | — |
+| `don_gia_thang_may_dong` | `any` | không | `None` | — |
+| `pccc_dong_m2` | `any` | không | `None` | — |
+| `tuy_chon` | `any` | không | `None` | Tham số thêm. moi: lui_truoc_m, lui_sau_m, lui_trai_m, lui_phai_m, xac_nhan_khoang_lui, rong_hanh_lang_m, rong_ve_thang_m, so_thang_thoat_nan, dien_tich_phong_ky_thuat_pccc_m2, xac_nhan_pccc, rong_phong_m, tuong_day_m, cao_tang_m, de_xe_tang_1. cai_tao: so_wc_giu_lai, xac_nhan_tuong_ngan, hien_trang_co_2_loi_thoat, rong_hanh_lang_m, de_xe_tang_1 |
+| `cao_tang_m` | `number` | không | `3.3` | cai_tao: chiều cao tầng hiện trạng (m) |
+| `tuong_day_m` | `number` | không | `0.2` | cai_tao: bề dày tường hiện trạng (m) |
+| `out` | `any` | không | `None` | File .html tài liệu; bỏ trống = kho/out/design-nha-<che_do>.html |
+
+**Ví dụ gọi**
+
+```json
+{
+  "che_do": "example",
+  "rong_lo_m": null,
+  "sau_lo_m": null,
+  "so_tang": null,
+  "tang": null,
+  "gia_thue_phong_thang": null,
+  "chi_phi_van_hanh_phong_thang": null,
+  "so_nam_so_sanh": 10,
+  "phuong_an": "ABC",
+  "don_gia_cai_tao": null,
+  "thoi_gian_thi_cong_thang": null,
+  "dien_tich_thang_may_m2": null,
+  "loai_phong": "phong_tro",
+  "muc_hoan_thien": "trung_binh",
+  "suat_dau_tu_dong_m2": null,
+  "don_gia_thang_may_dong": null,
+  "pccc_dong_m2": null,
+  "tuy_chon": null,
+  "cao_tang_m": 3.3,
+  "tuong_day_m": 0.2,
+  "out": null
 }
 ```
 

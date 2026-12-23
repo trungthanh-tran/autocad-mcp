@@ -12,8 +12,8 @@ TOOL_PACKS=all
 
 | Thành phần | Số lượng | Ý nghĩa |
 |---|---:|---|
-| Tool đã đăng ký | **285** | 275 tool chính và 10 alias tương thích cũ |
-| Tool đang bật | **280** | Tool client có thể gọi ở `full/all` |
+| Tool đã đăng ký | **290** | 280 tool chính và 10 alias tương thích cũ |
+| Tool đang bật | **285** | Tool client có thể gọi ở `full/all` |
 | Tool bị ẩn/giới hạn | **5** | Cần điều kiện 3D hoặc capability tương ứng |
 | Resource | **9** | 8 upstream + resource skill của cadtroly |
 | Prompt template | **5** | Prompt dựng sơ đồ/mặt bằng/cơ khí/P&ID |
@@ -76,7 +76,7 @@ nhưng không có thêm logic xử lý.
 5. `structural_qa` — kiểm tra layer/hình học kết cấu và trả error/warning.
 6. `view_render_report` — báo cáo loại đối tượng có thể thiếu trong preview.
 
-## 22 tool logic riêng của cadtroly
+## 27 tool logic riêng của cadtroly
 
 ### Đọc và bóc khối lượng
 
@@ -86,6 +86,16 @@ nhưng không có thêm logic xử lý.
 ### Cầu đường
 
 `takeoff_earthwork` (đào đắp từ trắc ngang), `takeoff_rebar` (thống kê thép từ ghi chú).
+
+### Thiết kế nhà cho thuê (sơ phác)
+
+`design_nha` — tool chung hai chế độ: `che_do='moi'` thiết kế mới trên đất trống (mặt bằng + bộ A3 + khái toán +
+HTML, có giá thuê thì tính hoàn vốn); `che_do='cai_tao'` thiết kế lại nhà đã có, so sánh A giữ nguyên + bổ sung
+bắt buộc / B chia lại phòng trong khung cũ / C phá dỡ xây mới, xếp hạng theo hoàn vốn nhanh nhất.
+Các khối dựng sẵn: `design_house_plan` (mặt bằng DXF/PNG, bộ A3), `design_house_cost` (chi phí sơ bộ, Excel),
+`design_house_report` (tài liệu phương án HTML, sơ đồ vị trí, hình thửa đa giác, thang thoát hiểm ngoài nhà),
+`design_asbuilt_plan` (dựng mặt bằng hiện trạng nhà đã có từ ảnh + số đo).
+Không suy diễn: thiếu giá thuê/đơn giá/xác nhận PCCC, tường chịu lực → trả `can_hoi`; đơn giá THAM KHẢO = tin cậy B.
 
 ### Duyệt thao tác phá huỷ
 
